@@ -1,0 +1,59 @@
+# =====================
+# General
+# =====================
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
+*.bak
+.env
+.env.*
+!.env.example
+
+# =====================
+# Java / Spring Boot
+# =====================
+backend/target/
+backend/.mvn/wrapper/maven-wrapper.jar
+*.class
+
+# =====================
+# Maven / IDE
+# =====================
+.idea/
+.vscode/
+*.iml
+
+# =====================
+# Flutter / Dart
+# =====================
+mobile/build/
+mobile/.dart_tool/
+mobile/.packages
+mobile/.flutter-plugins
+mobile/.flutter-plugins-dependencies
+mobile/pubspec.lock
+
+# Android / iOS generated local files
+mobile/android/.gradle/
+mobile/android/local.properties
+mobile/android/app/build/
+mobile/ios/Pods/
+mobile/ios/.symlinks/
+mobile/ios/Flutter/Flutter.framework
+mobile/ios/Flutter/Flutter.podspec
+
+# Linux generated files
+mobile/linux/flutter/ephemeral/
+
+# Windows/macOS generated files
+mobile/windows/flutter/ephemeral/
+mobile/macos/Flutter/ephemeral/
+
+# =====================
+# Test / reports optional
+# =====================
+backend/target/
+coverage/
+.tools/
+**/.tools/

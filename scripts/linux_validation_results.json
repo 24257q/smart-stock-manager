@@ -1,0 +1,187 @@
+[
+  {
+    "test": "E: Register company \u2192 COMPANY_ADMIN",
+    "pass": true,
+    "detail": "admin@demo.com"
+  },
+  {
+    "test": "H1: Wrong password rejected",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "E: Login COMPANY_ADMIN",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "F: Create category",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "F: Create warehouses",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "F: Create product",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "F: Stock IN 100",
+    "pass": true,
+    "detail": "qty=100"
+  },
+  {
+    "test": "F: Stock OUT 20 \u2192 80",
+    "pass": true,
+    "detail": "qty=80"
+  },
+  {
+    "test": "F: Stock TRANSFER 30",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "F: Stocks after transfer WH1=50 WH2=30",
+    "pass": true,
+    "detail": "{(7, 6): 50, (7, 7): 30}"
+  },
+  {
+    "test": "F: ADJUSTMENT \u2192 45",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "F: History has IN/OUT/TRANSFER/ADJUSTMENT",
+    "pass": true,
+    "detail": "['ADJUSTMENT', 'TRANSFER', 'OUT', 'IN']"
+  },
+  {
+    "test": "F: Forecast loads",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "F: OUT 40 \u2192 stock 5 (below threshold)",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "F: LOW_STOCK alert present",
+    "pass": true,
+    "detail": "count=1"
+  },
+  {
+    "test": "F: Mark alert read",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "F: Barcode lookup known",
+    "pass": true,
+    "detail": "Riz 25kg"
+  },
+  {
+    "test": "F: Barcode unknown not found",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "F: Create user STOCK_MANAGER",
+    "pass": true,
+    "detail": "manager@demo.com"
+  },
+  {
+    "test": "F: Create user INVENTORY_EMPLOYEE",
+    "pass": true,
+    "detail": "employee@demo.com"
+  },
+  {
+    "test": "F: Create user AUDITOR",
+    "pass": true,
+    "detail": "auditor@demo.com"
+  },
+  {
+    "test": "H2: Duplicate user email rejected",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "H3: Stock OUT 9999 rejected",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "H4: Delete used category rejected",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "G: STOCK_MANAGER login",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "G: STOCK_MANAGER cannot create users",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "G: STOCK_MANAGER cannot create category",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "G: STOCK_MANAGER can ADJUSTMENT",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "G: INVENTORY_EMPLOYEE login",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "G: INVENTORY_EMPLOYEE cannot ADJUSTMENT",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "G: INVENTORY_EMPLOYEE can IN",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "G: AUDITOR login",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "G: AUDITOR cannot OUT",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "G: AUDITOR cannot mark alert read",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "G: AUDITOR can list products",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "E: Bootstrap SUPER_ADMIN skipped (users already exist)",
+    "pass": true,
+    "detail": "DB not empty"
+  },
+  {
+    "test": "H6: Backend down test",
+    "pass": true,
+    "detail": "manual/curl after stop"
+  }
+]
