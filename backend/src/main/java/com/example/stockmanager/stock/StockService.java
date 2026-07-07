@@ -1,6 +1,9 @@
 package com.example.stockmanager.stock;
 
-import com.example.stockmanager.alert.AlertService;
+import com.example.stockmanager.event.AfterCommitEventPublisher;
+import com.example.stockmanager.event.StockLevelCheckRequestedEvent;
+import com.example.stockmanager.event.StockMovementCompletedEvent;
+import com.example.stockmanager.audit.AuditAction;
 import com.example.stockmanager.common.BadRequestException;
 import com.example.stockmanager.common.CurrentUserService;
 import com.example.stockmanager.common.ForbiddenException;
@@ -30,7 +33,7 @@ public class StockService {
     private final WarehouseService warehouseService;
     private final CompanyService companyService;
     private final CurrentUserService currentUserService;
-    private final AlertService alertService;
+    private final AfterCommitEventPublisher eventPublisher;
 
     public StockService(
             StockRepository stockRepository,
@@ -39,14 +42,14 @@ public class StockService {
             WarehouseService warehouseService,
             CompanyService companyService,
             CurrentUserService currentUserService,
-            AlertService alertService) {
+            AfterCommitEventPublisher eventPublisher) {
         this.stockRepository = stockRepository;
         this.stockMovementRepository = stockMovementRepository;
         this.productService = productService;
         this.warehouseService = warehouseService;
         this.companyService = companyService;
         this.currentUserService = currentUserService;
-        this.alertService = alertService;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional(readOnly = true)
@@ -106,7 +109,7 @@ public class StockService {
                 MovementType.IN, quantity, previousQuantity, newQuantity, reason);
         StockMovement saved = stockMovementRepository.save(movement);
 
-        alertService.checkAndCreateLowStockAlert(productId, warehouseId);
+        publishStockEvents(saved, AuditAction.STOCK_IN, companyId, productId, warehouseId, product.getName(), warehouse.getName());
         return MovementMapper.toResponse(saved);
     }
 
@@ -137,7 +140,7 @@ public class StockService {
                 MovementType.OUT, quantity, previousQuantity, newQuantity, reason);
         StockMovement saved = stockMovementRepository.save(movement);
 
-        alertService.checkAndCreateLowStockAlert(productId, warehouseId);
+        publishStockEvents(saved, AuditAction.STOCK_OUT, companyId, productId, warehouseId, product.getName(), warehouse.getName());
         return MovementMapper.toResponse(saved);
     }
 
@@ -187,8 +190,9 @@ public class StockService {
                 MovementType.TRANSFER, quantity, sourcePrevious, sourceNew, reason);
         StockMovement saved = stockMovementRepository.save(movement);
 
-        alertService.checkAndCreateLowStockAlert(productId, sourceWarehouseId);
-        alertService.checkAndCreateLowStockAlert(productId, destinationWarehouseId);
+        publishStockEvents(saved, AuditAction.STOCK_TRANSFER, companyId, productId, sourceWarehouseId,
+                product.getName(), sourceWarehouse.getName() + " -> " + destinationWarehouse.getName());
+        eventPublisher.publish(new StockLevelCheckRequestedEvent(productId, destinationWarehouseId));
         return MovementMapper.toResponse(saved);
     }
 
@@ -215,7 +219,7 @@ public class StockService {
                 MovementType.ADJUSTMENT, adjustmentQuantity, previousQuantity, newQuantity, reason);
         StockMovement saved = stockMovementRepository.save(movement);
 
-        alertService.checkAndCreateLowStockAlert(productId, warehouseId);
+        publishStockEvents(saved, AuditAction.STOCK_ADJUSTMENT, companyId, productId, warehouseId, product.getName(), warehouse.getName());
         return MovementMapper.toResponse(saved);
     }
 
@@ -319,5 +323,30 @@ public class StockService {
                 && !currentUserService.hasAnyRole(Role.COMPANY_ADMIN, Role.STOCK_MANAGER)) {
             throw new ForbiddenException("Only stock managers and company admins can adjust stock");
         }
+    }
+
+    private void publishStockEvents(
+            StockMovement movement,
+            AuditAction action,
+            Long companyId,
+            Long productId,
+            Long warehouseId,
+            String productName,
+            String warehouseInfo) {
+        var user = currentUserService.getCurrentUser();
+        eventPublisher.publish(new StockLevelCheckRequestedEvent(productId, warehouseId));
+        eventPublisher.publish(new StockMovementCompletedEvent(
+                movement.getId(),
+                movement.getType(),
+                movement.getQuantity(),
+                movement.getPreviousQuantity(),
+                movement.getNewQuantity(),
+                action,
+                companyId,
+                productId,
+                productName,
+                warehouseInfo,
+                user.getId(),
+                user.getEmail()));
     }
 }

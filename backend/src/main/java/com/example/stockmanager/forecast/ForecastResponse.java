@@ -1,5 +1,7 @@
 package com.example.stockmanager.forecast;
 
+import java.time.LocalDate;
+
 public record ForecastResponse(
         Long productId,
         String productName,
@@ -9,6 +11,14 @@ public record ForecastResponse(
         Double estimatedDaysRemaining,
         int suggestedOrderQuantity,
         ForecastStatus status,
-        String message
+        String message,
+        int totalOutLast90Days,
+        String consumptionTrend,
+        String forecastMethod,
+        ForecastModelType forecastModelType,
+        double expectedDemand30Days,
+        double confidenceScore,
+        String shortageRisk,
+        LocalDate estimatedDepletionDate
 ) {
 }

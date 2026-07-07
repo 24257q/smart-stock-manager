@@ -58,7 +58,7 @@ class NavigationTile extends StatelessWidget {
           Icon(
             Icons.arrow_forward_ios_rounded,
             size: 16,
-            color: AppColors.textMuted,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
           ),
         ],
       ),

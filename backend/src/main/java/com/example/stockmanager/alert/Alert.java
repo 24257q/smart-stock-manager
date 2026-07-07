@@ -40,6 +40,9 @@ public class Alert {
     @Column(name = "read", nullable = false)
     private Boolean read = false;
 
+    @Column(name = "dismissed", nullable = false)
+    private Boolean dismissed = false;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -102,6 +105,14 @@ public class Alert {
 
     public void setRead(Boolean read) {
         this.read = read;
+    }
+
+    public Boolean getDismissed() {
+        return dismissed;
+    }
+
+    public void setDismissed(Boolean dismissed) {
+        this.dismissed = dismissed;
     }
 
     public LocalDateTime getCreatedAt() {

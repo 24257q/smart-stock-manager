@@ -55,4 +55,12 @@ public class AuthController {
     public ApiResponse<UserResponse> me() {
         return ApiResponse.success(authService.getCurrentUser());
     }
+
+    @PostMapping("/change-password")
+    @Operation(summary = "Change current user password")
+    @SecurityRequirement(name = OpenApiConfig.BEARER_AUTH)
+    public ApiResponse<Void> changePassword(@Valid @RequestBody ChangePasswordRequest request) {
+        authService.changePassword(request);
+        return ApiResponse.success("Password updated", null);
+    }
 }

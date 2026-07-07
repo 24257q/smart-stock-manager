@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/network/api_exception.dart';
+import '../../core/theme/app_colors.dart';
 import '../../models/forecast_model.dart';
 import '../../services/forecast_service.dart';
 import '../../widgets/error_view.dart';
@@ -56,25 +57,23 @@ class _ProductForecastScreenState extends State<ProductForecastScreen> {
     }
   }
 
-  Color _getStatusColor(ForecastStatus status) {
+  Color _getStatusColor(BuildContext context, ForecastStatus status) {
     switch (status) {
       case ForecastStatus.insufficientData:
-        return Colors.grey;
+        return Theme.of(context).colorScheme.onSurfaceVariant;
       case ForecastStatus.safe:
-        return Colors.green;
+        return AppColors.success;
       case ForecastStatus.warning:
-        return Colors.orange;
+        return AppColors.accent;
       case ForecastStatus.critical:
-        return Colors.red;
+        return AppColors.danger;
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Prévision du stock'),
-      ),
+      appBar: AppBar(title: const Text('Prévision du stock')),
       body: _isLoading
           ? const LoadingView(message: 'Chargement de la prévision...')
           : _errorMessage != null
@@ -96,6 +95,8 @@ class _ProductForecastScreenState extends State<ProductForecastScreen> {
                                   ),
                             ),
                             const SizedBox(height: 16),
+                            _buildModelTypeBadge(context, _forecast!.modelTypeLabel),
+                            const SizedBox(height: 16),
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
@@ -106,17 +107,17 @@ class _ProductForecastScreenState extends State<ProductForecastScreen> {
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                                   decoration: BoxDecoration(
-                                    color: _getStatusColor(_forecast!.status).withAlpha(26),
+                                    color: _getStatusColor(context, _forecast!.status)
+                                        .withValues(alpha: 0.1),
                                     borderRadius: BorderRadius.circular(12),
                                     border: Border.all(
-                                      color: _getStatusColor(_forecast!.status),
-                                      width: 1,
+                                      color: _getStatusColor(context, _forecast!.status),
                                     ),
                                   ),
                                   child: Text(
                                     _forecast!.status.label,
                                     style: TextStyle(
-                                      color: _getStatusColor(_forecast!.status),
+                                      color: _getStatusColor(context, _forecast!.status),
                                       fontWeight: FontWeight.bold,
                                       fontSize: 13,
                                     ),
@@ -126,85 +127,54 @@ class _ProductForecastScreenState extends State<ProductForecastScreen> {
                             ),
                             if (_forecast!.message != null && _forecast!.message!.isNotEmpty) ...[
                               const SizedBox(height: 16),
-                              Container(
-                                padding: const EdgeInsets.all(16),
-                                decoration: BoxDecoration(
-                                  color: Theme.of(context).colorScheme.primaryContainer.withAlpha(26),
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(
-                                    color: Theme.of(context).colorScheme.primary.withAlpha(51),
+                              Card(
+                                child: Padding(
+                                  padding: const EdgeInsets.all(16),
+                                  child: Text(
+                                    _forecast!.message!,
+                                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                          fontStyle: FontStyle.italic,
+                                        ),
                                   ),
-                                ),
-                                child: Text(
-                                  _forecast!.message!,
-                                  style: const TextStyle(fontSize: 14, fontStyle: FontStyle.italic),
                                 ),
                               ),
                             ],
                             const SizedBox(height: 24),
+                            _buildStatTile(context, 'Demande prévue (30j)',
+                                _forecast!.expectedDemand30Days.toStringAsFixed(1), Icons.insights_outlined),
+                            _buildStatTile(context, 'Confiance',
+                                '${(_forecast!.confidenceScore * 100).toStringAsFixed(0)}%', Icons.verified_outlined),
+                            _buildStatTile(context, 'Risque rupture',
+                                _forecast!.shortageRisk ?? 'N/A', Icons.warning_amber_outlined),
+                            _buildStatTile(context, 'Stock actuel', '${_forecast!.currentStock}',
+                                Icons.inventory_2_outlined),
+                            _buildStatTile(context, 'Sorties sur 30 jours',
+                                '${_forecast!.totalOutLast30Days}', Icons.logout_outlined),
+                            _buildStatTile(context, 'Sorties sur 90 jours',
+                                '${_forecast!.totalOutLast90Days}', Icons.history),
+                            if (_forecast!.consumptionTrend != null)
+                              _buildStatTile(context, 'Tendance', _forecast!.consumptionTrend!,
+                                  Icons.show_chart),
                             _buildStatTile(
-                              'Stock actuel',
-                              '${_forecast!.currentStock}',
-                              Icons.inventory_2_outlined,
-                              Colors.blue,
-                            ),
-                            const SizedBox(height: 12),
+                                context,
+                                'Consommation moyenne / jour',
+                                _forecast!.averageDailyConsumption.toStringAsFixed(2),
+                                Icons.trending_down_outlined),
                             _buildStatTile(
-                              'Sorties sur 30 jours',
-                              '${_forecast!.totalOutLast30Days}',
-                              Icons.logout_outlined,
-                              Colors.redAccent,
-                            ),
-                            const SizedBox(height: 12),
-                            _buildStatTile(
-                              'Consommation moyenne / jour',
-                              _forecast!.averageDailyConsumption.toStringAsFixed(2),
-                              Icons.trending_down_outlined,
-                              Colors.orange,
-                            ),
-                            const SizedBox(height: 12),
-                            _buildStatTile(
-                              'Jours restants estimés',
-                              _forecast!.estimatedDaysRemaining != null
-                                  ? _forecast!.estimatedDaysRemaining!.toStringAsFixed(1)
-                                  : 'N/A',
-                              Icons.hourglass_empty_outlined,
-                              Colors.teal,
-                            ),
-                            const SizedBox(height: 12),
-                            _buildStatTile(
-                              'Quantité conseillée à commander',
-                              '${_forecast!.suggestedOrderQuantity}',
-                              Icons.shopping_cart_checkout_outlined,
-                              Colors.purple,
-                            ),
-                            const SizedBox(height: 24),
+                                context,
+                                'Jours restants estimés',
+                                _forecast!.estimatedDaysRemaining?.toStringAsFixed(1) ?? 'N/A',
+                                Icons.hourglass_empty_outlined),
+                            _buildStatTile(context, 'Quantité conseillée',
+                                '${_forecast!.suggestedOrderQuantity}', Icons.shopping_cart_checkout_outlined),
+                            const SizedBox(height: 16),
                             Card(
-                              color: Theme.of(context).colorScheme.surfaceContainerHighest.withAlpha(102),
                               child: Padding(
                                 padding: const EdgeInsets.all(16),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        Icon(
-                                          Icons.info_outline,
-                                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                                        ),
-                                        const SizedBox(width: 8),
-                                        const Text(
-                                          'Explication',
-                                          style: TextStyle(fontWeight: FontWeight.bold),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 8),
-                                    const Text(
-                                      "Cette prévision est basée sur la consommation récente du stock. Elle est calculée à partir des sorties des 30 derniers jours (ce n'est pas un modèle ML entraîné).",
-                                      style: TextStyle(fontSize: 13),
-                                    ),
-                                  ],
+                                child: Text(
+                                  _forecast!.forecastMethod ??
+                                      'Prévision basée sur les mouvements historiques.',
+                                  style: Theme.of(context).textTheme.bodySmall,
                                 ),
                               ),
                             ),
@@ -215,35 +185,52 @@ class _ProductForecastScreenState extends State<ProductForecastScreen> {
     );
   }
 
-  Widget _buildStatTile(String label, String value, IconData icon, Color color) {
-    return Card(
-      margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          children: [
-            CircleAvatar(
-              backgroundColor: color.withAlpha(26),
-              child: Icon(icon, color: color),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    label,
-                    style: const TextStyle(fontSize: 13, color: Colors.grey),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    value,
-                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                  ),
-                ],
+  Widget _buildModelTypeBadge(BuildContext context, String label) {
+    final color = Theme.of(context).colorScheme.primary;
+    return Chip(
+      avatar: Icon(
+        label.contains('ML') ? Icons.psychology_outlined : Icons.calculate_outlined,
+        size: 18,
+        color: color,
+      ),
+      label: Text(label),
+      side: BorderSide(color: color.withValues(alpha: 0.4)),
+      backgroundColor: color.withValues(alpha: 0.1),
+    );
+  }
+
+  Widget _buildStatTile(BuildContext context, String label, String value, IconData icon) {
+    final color = Theme.of(context).colorScheme.primary;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Card(
+        margin: EdgeInsets.zero,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              CircleAvatar(
+                backgroundColor: color.withValues(alpha: 0.12),
+                child: Icon(icon, color: color, size: 20),
               ),
-            ),
-          ],
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(label, style: Theme.of(context).textTheme.bodySmall),
+                    const SizedBox(height: 4),
+                    Text(
+                      value,
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

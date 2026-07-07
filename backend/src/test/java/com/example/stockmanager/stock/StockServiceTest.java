@@ -1,6 +1,5 @@
 package com.example.stockmanager.stock;
 
-import com.example.stockmanager.alert.AlertService;
 import com.example.stockmanager.common.BadRequestException;
 import com.example.stockmanager.common.CurrentUserService;
 import com.example.stockmanager.common.ForbiddenException;
@@ -22,6 +21,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import com.example.stockmanager.event.AfterCommitEventPublisher;
 
 import java.util.Optional;
 
@@ -46,7 +46,7 @@ class StockServiceTest {
     @Mock
     private CurrentUserService currentUserService;
     @Mock
-    private AlertService alertService;
+    private AfterCommitEventPublisher eventPublisher;
 
     @InjectMocks
     private StockService stockService;
@@ -112,7 +112,7 @@ class StockServiceTest {
 
         assertThat(response.type()).isEqualTo(MovementType.IN);
         assertThat(response.newQuantity()).isEqualTo(50);
-        verify(alertService).checkAndCreateLowStockAlert(10L, 20L);
+        verify(eventPublisher, atLeastOnce()).publish(any());
     }
 
     @Test
@@ -182,8 +182,7 @@ class StockServiceTest {
         assertThat(response.type()).isEqualTo(MovementType.TRANSFER);
         assertThat(sourceStock.getQuantity()).isEqualTo(15);
         assertThat(destinationStock.getQuantity()).isEqualTo(10);
-        verify(alertService).checkAndCreateLowStockAlert(10L, 20L);
-        verify(alertService).checkAndCreateLowStockAlert(10L, 21L);
+        verify(eventPublisher, atLeast(2)).publish(any());
     }
 
     @Test

@@ -27,4 +27,42 @@ public interface StockMovementRepository extends JpaRepository<StockMovement, Lo
             @Param("productId") Long productId,
             @Param("type") MovementType type,
             @Param("since") LocalDateTime since);
+
+    @Query("""
+            SELECT COALESCE(SUM(m.quantity), 0)
+            FROM StockMovement m
+            WHERE m.company.id = :companyId
+            AND m.product.id = :productId
+            AND m.type = :type
+            AND m.createdAt >= :from
+            AND m.createdAt < :to
+            """)
+    int sumQuantityByCompanyIdAndProductIdAndTypeAndCreatedAtBetween(
+            @Param("companyId") Long companyId,
+            @Param("productId") Long productId,
+            @Param("type") MovementType type,
+            @Param("from") LocalDateTime from,
+            @Param("to") LocalDateTime to);
+
+    @Query("""
+            SELECT COALESCE(SUM(m.quantity), 0)
+            FROM StockMovement m
+            WHERE m.company.id = :companyId
+            AND m.sourceWarehouse.id = :warehouseId
+            AND m.type = :type
+            AND m.createdAt >= :since
+            """)
+    int sumQuantityByCompanyIdAndSourceWarehouseIdAndTypeAndCreatedAtAfter(
+            @Param("companyId") Long companyId,
+            @Param("warehouseId") Long warehouseId,
+            @Param("type") MovementType type,
+            @Param("since") LocalDateTime since);
+
+    List<StockMovement> findByCompanyIdAndProductIdAndTypeAndCreatedAtAfterOrderByCreatedAtAsc(
+            Long companyId,
+            Long productId,
+            MovementType type,
+            LocalDateTime since);
+
+    long countByCompanyIdAndProductId(Long companyId, Long productId);
 }

@@ -1,7 +1,10 @@
 package com.example.stockmanager.product;
 
+import com.example.stockmanager.event.AfterCommitEventPublisher;
+import com.example.stockmanager.event.ProductAuditEvent;
 import com.example.stockmanager.category.Category;
 import com.example.stockmanager.category.CategoryService;
+import com.example.stockmanager.audit.AuditAction;
 import com.example.stockmanager.common.BadRequestException;
 import com.example.stockmanager.common.CurrentUserService;
 import com.example.stockmanager.common.ForbiddenException;
@@ -24,18 +27,21 @@ public class ProductService {
     private final CategoryService categoryService;
     private final CompanyService companyService;
     private final CurrentUserService currentUserService;
+    private final AfterCommitEventPublisher eventPublisher;
 
     public ProductService(
             ProductRepository productRepository,
             StockRepository stockRepository,
             CategoryService categoryService,
             CompanyService companyService,
-            CurrentUserService currentUserService) {
+            CurrentUserService currentUserService,
+            AfterCommitEventPublisher eventPublisher) {
         this.productRepository = productRepository;
         this.stockRepository = stockRepository;
         this.categoryService = categoryService;
         this.companyService = companyService;
         this.currentUserService = currentUserService;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional(readOnly = true)
@@ -88,7 +94,16 @@ public class ProductService {
         product.setCategory(category);
         applyRequest(product, request);
 
-        return ProductMapper.toResponse(productRepository.save(product));
+        Product saved = productRepository.save(product);
+        var user = currentUserService.getCurrentUser();
+        eventPublisher.publish(new ProductAuditEvent(
+                AuditAction.PRODUCT_CREATE,
+                saved.getId(),
+                "Product created: " + saved.getName(),
+                companyId,
+                user.getId(),
+                user.getEmail()));
+        return ProductMapper.toResponse(saved);
     }
 
     @Transactional
@@ -107,7 +122,16 @@ public class ProductService {
         product.setCategory(category);
         applyRequest(product, request);
 
-        return ProductMapper.toResponse(productRepository.save(product));
+        Product saved = productRepository.save(product);
+        var user = currentUserService.getCurrentUser();
+        eventPublisher.publish(new ProductAuditEvent(
+                AuditAction.PRODUCT_UPDATE,
+                saved.getId(),
+                "Product updated: " + saved.getName(),
+                product.getCompany().getId(),
+                user.getId(),
+                user.getEmail()));
+        return ProductMapper.toResponse(saved);
     }
 
     @Transactional
@@ -116,6 +140,15 @@ public class ProductService {
         assertCanManageProducts();
 
         Product product = getAccessibleProduct(id);
+        Long companyId = product.getCompany().getId();
+        var user = currentUserService.getCurrentUser();
+        eventPublisher.publish(new ProductAuditEvent(
+                AuditAction.PRODUCT_DELETE,
+                id,
+                "Product deleted: " + product.getName(),
+                companyId,
+                user.getId(),
+                user.getEmail()));
         productRepository.delete(product);
     }
 

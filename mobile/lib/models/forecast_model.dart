@@ -56,6 +56,14 @@ class ForecastModel {
   final int suggestedOrderQuantity;
   final ForecastStatus status;
   final String? message;
+  final int totalOutLast90Days;
+  final String? consumptionTrend;
+  final String? forecastMethod;
+  final String? forecastModelType;
+  final double expectedDemand30Days;
+  final double confidenceScore;
+  final String? shortageRisk;
+  final String? estimatedDepletionDate;
 
   const ForecastModel({
     required this.productId,
@@ -67,6 +75,14 @@ class ForecastModel {
     required this.suggestedOrderQuantity,
     required this.status,
     this.message,
+    this.totalOutLast90Days = 0,
+    this.consumptionTrend,
+    this.forecastMethod,
+    this.forecastModelType,
+    this.expectedDemand30Days = 0,
+    this.confidenceScore = 0,
+    this.shortageRisk,
+    this.estimatedDepletionDate,
   });
 
   factory ForecastModel.fromJson(Map<String, dynamic> json) {
@@ -82,6 +98,27 @@ class ForecastModel {
       suggestedOrderQuantity: json['suggestedOrderQuantity'] as int? ?? 0,
       status: ForecastStatus.fromJson(json['status'] as String?),
       message: json['message'] as String?,
+      totalOutLast90Days: json['totalOutLast90Days'] as int? ?? 0,
+      consumptionTrend: json['consumptionTrend'] as String?,
+      forecastMethod: json['forecastMethod'] as String?,
+      forecastModelType: json['forecastModelType'] as String?,
+      expectedDemand30Days: (json['expectedDemand30Days'] as num?)?.toDouble() ?? 0,
+      confidenceScore: (json['confidenceScore'] as num?)?.toDouble() ?? 0,
+      shortageRisk: json['shortageRisk'] as String?,
+      estimatedDepletionDate: json['estimatedDepletionDate'] as String?,
     );
+  }
+
+  String get modelTypeLabel {
+    switch (forecastModelType) {
+      case 'ML_PREDICTION':
+        return 'ML Prediction';
+      case 'MATHEMATICAL_ESTIMATE':
+        return 'Mathematical Estimate';
+      case 'INSUFFICIENT_DATA':
+        return 'Insufficient Data';
+      default:
+        return forecastModelType ?? 'Estimate';
+    }
   }
 }

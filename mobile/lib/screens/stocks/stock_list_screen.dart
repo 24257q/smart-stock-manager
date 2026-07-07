@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../providers/auth_provider.dart';
+import '../../providers/notification_provider.dart';
 import '../../providers/stock_provider.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../widgets/empty_view.dart';
@@ -20,12 +23,23 @@ class StockListScreen extends StatefulWidget {
 }
 
 class _StockListScreenState extends State<StockListScreen> {
+  StreamSubscription<String>? _realtimeSub;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<StockProvider>().loadStocks();
+      _realtimeSub = context.read<NotificationProvider>().onDataChanged.listen((_) {
+        if (mounted) context.read<StockProvider>().loadStocks();
+      });
     });
+  }
+
+  @override
+  void dispose() {
+    _realtimeSub?.cancel();
+    super.dispose();
   }
 
   Future<void> _navigateAndLoadStock() async {

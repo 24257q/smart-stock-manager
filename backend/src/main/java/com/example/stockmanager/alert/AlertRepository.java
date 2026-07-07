@@ -11,10 +11,12 @@ public interface AlertRepository extends JpaRepository<Alert, Long> {
 
     Optional<Alert> findByIdAndCompanyId(Long id, Long companyId);
 
-    List<Alert> findAllByCompanyIdOrderByCreatedAtDesc(Long companyId);
+    List<Alert> findByDismissedFalseAndCompanyIdOrderByCreatedAtDesc(Long companyId);
 
-    List<Alert> findByReadFalseAndCompanyIdOrderByCreatedAtDesc(Long companyId);
+    List<Alert> findByReadFalseAndDismissedFalseAndCompanyIdOrderByCreatedAtDesc(Long companyId);
 
-    boolean existsByProductIdAndWarehouseIdAndReadFalseAndCompanyId(
+    boolean existsByProductIdAndWarehouseIdAndReadFalseAndDismissedFalseAndCompanyId(
             Long productId, Long warehouseId, Long companyId);
+
+    List<Alert> findByDismissedFalseAndCompanyId(Long companyId);
 }

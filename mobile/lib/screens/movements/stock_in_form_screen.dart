@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../core/offline/sync_service.dart';
 import '../../core/network/api_exception.dart';
 import '../../models/product_model.dart';
 import '../../models/warehouse_model.dart';
-import '../../services/movement_service.dart';
 import '../../services/product_service.dart';
 import '../../services/warehouse_service.dart';
 import '../../widgets/app_button.dart';
@@ -21,7 +21,7 @@ class StockInFormScreen extends StatefulWidget {
 }
 
 class _StockInFormScreenState extends State<StockInFormScreen> {
-  final MovementService _movementService = MovementService();
+  final OfflineAwareMovementService _movementService = OfflineAwareMovementService();
   final ProductService _productService = ProductService();
   final WarehouseService _warehouseService = WarehouseService();
 
@@ -116,7 +116,7 @@ class _StockInFormScreenState extends State<StockInFormScreen> {
     try {
       final quantity = int.parse(_quantityController.text.trim());
 
-      await _movementService.createInMovement(
+      final result = await _movementService.createInMovement(
         productId: _selectedProduct!.id,
         destinationWarehouseId: _selectedWarehouse!.id,
         quantity: quantity,
@@ -126,7 +126,11 @@ class _StockInFormScreenState extends State<StockInFormScreen> {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Entrée de stock enregistrée avec succès')),
+        SnackBar(
+          content: Text(result.queued
+              ? 'Hors ligne : entrée en file d\'attente (sync automatique)'
+              : 'Entrée de stock enregistrée avec succès'),
+        ),
       );
 
       Navigator.of(context).pop(true);

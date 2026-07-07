@@ -1,0 +1,24 @@
+package com.example.stockmanager.audit;
+
+public enum AuditAction {
+    STOCK_IN,
+    STOCK_OUT,
+    STOCK_TRANSFER,
+    STOCK_ADJUSTMENT,
+    PRODUCT_CREATE,
+    PRODUCT_UPDATE,
+    PRODUCT_DELETE,
+    CATEGORY_CREATE,
+    CATEGORY_UPDATE,
+    CATEGORY_DELETE,
+    WAREHOUSE_CREATE,
+    WAREHOUSE_UPDATE,
+    WAREHOUSE_DELETE,
+    USER_CREATE,
+    USER_UPDATE,
+    USER_DELETE,
+    ALERT_CREATED,
+    ALERT_READ,
+    LOGIN,
+    REGISTER
+}

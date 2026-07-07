@@ -49,6 +49,19 @@ class AuthService {
     await _tokenStorage.clearToken();
   }
 
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    await _apiClient.post<void>(
+      '/auth/change-password',
+      data: {
+        'currentPassword': currentPassword,
+        'newPassword': newPassword,
+      },
+    );
+  }
+
   /// Creates a company and its first [COMPANY_ADMIN]. Does not store JWT.
   Future<void> registerCompany({
     required String companyName,

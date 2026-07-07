@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 import '../../providers/auth_provider.dart';
-import '../../screens/alerts/alerts_screen.dart';
+import '../../models/inbox_model.dart';
+import '../../screens/notifications/notifications_screen.dart';
 import '../../screens/auth/login_screen.dart';
 import '../../screens/auth/register_company_screen.dart';
 import '../../screens/dashboard/dashboard_screen.dart';
@@ -10,6 +11,7 @@ import '../../screens/products/product_detail_screen.dart';
 import '../../screens/products/product_form_screen.dart';
 import '../../screens/products/product_list_screen.dart';
 import '../../screens/settings/settings_screen.dart';
+import '../../screens/settings/change_password_screen.dart';
 import '../../screens/splash_screen.dart';
 import '../../screens/stocks/stock_list_screen.dart';
 import '../../screens/warehouses/warehouse_list_screen.dart';
@@ -21,6 +23,8 @@ import '../../screens/movements/stock_adjustment_form_screen.dart';
 import '../../screens/movements/movement_history_screen.dart';
 import '../../screens/scanner/barcode_scanner_screen.dart';
 import '../../screens/forecast/product_forecast_screen.dart';
+import '../../screens/audit/audit_logs_screen.dart';
+import '../../screens/warehouses/warehouse_intelligence_screen.dart';
 import '../../screens/users/user_list_screen.dart';
 import '../../screens/users/user_form_screen.dart';
 import '../../widgets/manage_users_guard.dart';
@@ -115,11 +119,36 @@ GoRouter createAppRouter(AuthProvider authProvider) {
       ),
       GoRoute(
         path: '/alerts',
-        builder: (context, state) => const AlertsScreen(),
+        redirect: (context, state) => '/notifications?category=ALERT',
+      ),
+      GoRoute(
+        path: '/notifications',
+        builder: (context, state) {
+          final categoryParam = state.uri.queryParameters['category'];
+          InboxCategory? initialCategory;
+          if (categoryParam == 'ALERT') {
+            initialCategory = InboxCategory.alert;
+          }
+          return NotificationsScreen(initialCategory: initialCategory);
+        },
+      ),
+      GoRoute(
+        path: '/audit-logs',
+        builder: (context, state) => const AuditLogsScreen(),
+      ),
+      GoRoute(
+        path: '/warehouse-intelligence',
+        builder: (context, state) => const WarehouseIntelligenceScreen(),
       ),
       GoRoute(
         path: '/settings',
         builder: (context, state) => const SettingsScreen(),
+        routes: [
+          GoRoute(
+            path: 'change-password',
+            builder: (context, state) => const ChangePasswordScreen(),
+          ),
+        ],
       ),
       GoRoute(
         path: '/users',

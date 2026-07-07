@@ -78,6 +78,19 @@ public class AuthService {
         return UserMapper.toResponse(currentUserService.getCurrentUser());
     }
 
+    @Transactional
+    public void changePassword(ChangePasswordRequest request) {
+        User user = currentUserService.getCurrentUser();
+        if (!passwordEncoder.matches(request.currentPassword(), user.getPassword())) {
+            throw new BadRequestException("Current password is incorrect");
+        }
+        if (request.currentPassword().equals(request.newPassword())) {
+            throw new BadRequestException("New password must be different from current password");
+        }
+        user.setPassword(passwordEncoder.encode(request.newPassword()));
+        userRepository.save(user);
+    }
+
     private User createBootstrapUser(RegisterRequest request) {
         Role role = request.role() != null ? request.role() : Role.SUPER_ADMIN;
         if (role != Role.SUPER_ADMIN) {

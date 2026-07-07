@@ -121,4 +121,14 @@ class AuthProvider extends ChangeNotifier {
     errorMessage = null;
     notifyListeners();
   }
+
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    await _authService.changePassword(
+      currentPassword: currentPassword,
+      newPassword: newPassword,
+    );
+  }
 }

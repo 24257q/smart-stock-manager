@@ -1,5 +1,8 @@
 package com.example.stockmanager.category;
 
+import com.example.stockmanager.event.AfterCommitEventPublisher;
+import com.example.stockmanager.event.CategoryChangedEvent;
+import com.example.stockmanager.audit.AuditAction;
 import com.example.stockmanager.common.BadRequestException;
 import com.example.stockmanager.common.CurrentUserService;
 import com.example.stockmanager.common.ForbiddenException;
@@ -17,14 +20,17 @@ public class CategoryService {
     private final CategoryRepository categoryRepository;
     private final CompanyService companyService;
     private final CurrentUserService currentUserService;
+    private final AfterCommitEventPublisher eventPublisher;
 
     public CategoryService(
             CategoryRepository categoryRepository,
             CompanyService companyService,
-            CurrentUserService currentUserService) {
+            CurrentUserService currentUserService,
+            AfterCommitEventPublisher eventPublisher) {
         this.categoryRepository = categoryRepository;
         this.companyService = companyService;
         this.currentUserService = currentUserService;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional(readOnly = true)
@@ -55,7 +61,17 @@ public class CategoryService {
         category.setCompany(companyService.getCompanyOrThrow(companyId));
         applyRequest(category, request);
 
-        return CategoryMapper.toResponse(categoryRepository.save(category));
+        Category saved = categoryRepository.save(category);
+        var user = currentUserService.getCurrentUser();
+        eventPublisher.publish(new CategoryChangedEvent(
+                AuditAction.CATEGORY_CREATE,
+                saved.getId(),
+                saved.getName(),
+                "Category created: " + saved.getName(),
+                companyId,
+                user.getId(),
+                user.getEmail()));
+        return CategoryMapper.toResponse(saved);
     }
 
     @Transactional
@@ -67,7 +83,17 @@ public class CategoryService {
         validateUniqueName(request.name(), category.getCompany().getId(), category.getId());
         applyRequest(category, request);
 
-        return CategoryMapper.toResponse(categoryRepository.save(category));
+        Category saved = categoryRepository.save(category);
+        var user = currentUserService.getCurrentUser();
+        eventPublisher.publish(new CategoryChangedEvent(
+                AuditAction.CATEGORY_UPDATE,
+                saved.getId(),
+                saved.getName(),
+                "Category updated: " + saved.getName(),
+                category.getCompany().getId(),
+                user.getId(),
+                user.getEmail()));
+        return CategoryMapper.toResponse(saved);
     }
 
     @Transactional
@@ -76,6 +102,17 @@ public class CategoryService {
         assertCanManageCategories();
 
         Category category = getAccessibleCategory(id);
+        Long companyId = category.getCompany().getId();
+        String name = category.getName();
+        var user = currentUserService.getCurrentUser();
+        eventPublisher.publish(new CategoryChangedEvent(
+                AuditAction.CATEGORY_DELETE,
+                id,
+                name,
+                "Category deleted: " + name,
+                companyId,
+                user.getId(),
+                user.getEmail()));
         categoryRepository.delete(category);
     }
 

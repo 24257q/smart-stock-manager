@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../core/offline/sync_service.dart';
 import '../../core/network/api_exception.dart';
 import '../../models/product_model.dart';
 import '../../models/warehouse_model.dart';
-import '../../services/movement_service.dart';
 import '../../services/product_service.dart';
 import '../../services/warehouse_service.dart';
 import '../../widgets/app_button.dart';
@@ -21,7 +21,7 @@ class StockAdjustmentFormScreen extends StatefulWidget {
 }
 
 class _StockAdjustmentFormScreenState extends State<StockAdjustmentFormScreen> {
-  final MovementService _movementService = MovementService();
+  final OfflineAwareMovementService _movementService = OfflineAwareMovementService();
   final ProductService _productService = ProductService();
   final WarehouseService _warehouseService = WarehouseService();
 
@@ -116,7 +116,7 @@ class _StockAdjustmentFormScreenState extends State<StockAdjustmentFormScreen> {
     try {
       final newQuantity = int.parse(_newQuantityController.text.trim());
 
-      await _movementService.createAdjustmentMovement(
+      final result = await _movementService.createAdjustmentMovement(
         productId: _selectedProduct!.id,
         warehouseId: _selectedWarehouse!.id,
         newQuantity: newQuantity,
@@ -126,7 +126,11 @@ class _StockAdjustmentFormScreenState extends State<StockAdjustmentFormScreen> {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Ajustement de stock enregistré avec succès')),
+        SnackBar(
+          content: Text(result.queued
+              ? 'Hors ligne : ajustement en file d\'attente (sync automatique)'
+              : 'Ajustement de stock enregistré avec succès'),
+        ),
       );
 
       Navigator.of(context).pop(true);
