@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
-import '../../core/offline/sync_service.dart';
 import '../../core/network/api_exception.dart';
 import '../../models/product_model.dart';
 import '../../models/warehouse_model.dart';
 import '../../services/product_service.dart';
+import '../../services/stock_operation_service.dart';
 import '../../services/warehouse_service.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/app_text_field.dart';
@@ -12,6 +12,7 @@ import '../../widgets/error_view.dart';
 import '../../widgets/form_screen_layout.dart';
 import '../../widgets/info_banner.dart';
 import '../../widgets/loading_view.dart';
+import '../../widgets/multi_product_lines_editor.dart';
 
 class StockOutFormScreen extends StatefulWidget {
   const StockOutFormScreen({super.key});
@@ -21,28 +22,25 @@ class StockOutFormScreen extends StatefulWidget {
 }
 
 class _StockOutFormScreenState extends State<StockOutFormScreen> {
-  final OfflineAwareMovementService _movementService = OfflineAwareMovementService();
+  final StockOperationService _operationService = StockOperationService();
   final ProductService _productService = ProductService();
   final WarehouseService _warehouseService = WarehouseService();
 
-  final _quantityController = TextEditingController();
   final _reasonController = TextEditingController(text: 'Sortie de stock');
+  final _clientNameController = TextEditingController();
+  final _deliveryUrlController = TextEditingController();
+  final List<ProductLineEntry> _lines = [ProductLineEntry()];
 
   List<ProductModel> _products = [];
   List<WarehouseModel> _warehouses = [];
-
-  ProductModel? _selectedProduct;
   WarehouseModel? _selectedWarehouse;
 
+  bool _deliveryRequired = false;
   bool _isLoadingData = true;
   String? _dataError;
-
   bool _isSaving = false;
   String? _saveError;
-
-  String? _productError;
-  String? _warehouseError;
-  String? _quantityError;
+  bool _showLineErrors = false;
 
   @override
   void initState() {
@@ -52,8 +50,12 @@ class _StockOutFormScreenState extends State<StockOutFormScreen> {
 
   @override
   void dispose() {
-    _quantityController.dispose();
     _reasonController.dispose();
+    _clientNameController.dispose();
+    _deliveryUrlController.dispose();
+    for (final line in _lines) {
+      line.dispose();
+    }
     super.dispose();
   }
 
@@ -62,13 +64,11 @@ class _StockOutFormScreenState extends State<StockOutFormScreen> {
       _isLoadingData = true;
       _dataError = null;
     });
-
     try {
       final results = await Future.wait([
         _productService.getProducts(),
         _warehouseService.getWarehouses(),
       ]);
-
       setState(() {
         _products = results[0] as List<ProductModel>;
         _warehouses = results[1] as List<WarehouseModel>;
@@ -82,31 +82,25 @@ class _StockOutFormScreenState extends State<StockOutFormScreen> {
     }
   }
 
-  bool _validateForm() {
-    setState(() {
-      _productError = _selectedProduct == null ? 'Veuillez sélectionner un produit' : null;
-      _warehouseError = _selectedWarehouse == null ? 'Veuillez sélectionner un entrepôt' : null;
-
-      final qtyText = _quantityController.text.trim();
-      if (qtyText.isEmpty) {
-        _quantityError = 'La quantité est requise';
-      } else {
-        final qty = int.tryParse(qtyText);
-        if (qty == null) {
-          _quantityError = 'Veuillez saisir un nombre valide';
-        } else if (qty <= 0) {
-          _quantityError = 'La quantité doit être supérieure à 0';
-        } else {
-          _quantityError = null;
-        }
-      }
-    });
-
-    return _productError == null && _warehouseError == null && _quantityError == null;
-  }
-
   Future<void> _submitForm() async {
-    if (!_validateForm()) return;
+    final lineError = validateProductLines(_lines);
+    if (_selectedWarehouse == null || lineError != null) {
+      setState(() {
+        _showLineErrors = true;
+        _saveError = lineError ?? 'Sélectionnez un entrepôt';
+      });
+      return;
+    }
+    if (_deliveryRequired) {
+      if (_clientNameController.text.trim().isEmpty) {
+        setState(() => _saveError = 'Nom du client requis pour la livraison');
+        return;
+      }
+      if (_deliveryUrlController.text.trim().isEmpty) {
+        setState(() => _saveError = 'URL Google Maps requise pour la livraison');
+        return;
+      }
+    }
 
     setState(() {
       _isSaving = true;
@@ -114,25 +108,27 @@ class _StockOutFormScreenState extends State<StockOutFormScreen> {
     });
 
     try {
-      final quantity = int.parse(_quantityController.text.trim());
+      final lines = parseProductLines(_lines);
+      final reason =
+          _reasonController.text.trim().isEmpty ? null : _reasonController.text.trim();
 
-      final result = await _movementService.createOutMovement(
-        productId: _selectedProduct!.id,
+      await _operationService.batchOut(
         sourceWarehouseId: _selectedWarehouse!.id,
-        quantity: quantity,
-        reason: _reasonController.text.trim().isEmpty ? null : _reasonController.text.trim(),
+        lines: lines,
+        reason: reason,
+        deliveryRequired: _deliveryRequired,
+        clientName: _deliveryRequired ? _clientNameController.text.trim() : null,
+        deliveryMapsUrl: _deliveryRequired ? _deliveryUrlController.text.trim() : null,
       );
 
       if (!mounted) return;
-
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(result.queued
-              ? 'Hors ligne : sortie en file d\'attente (sync automatique)'
-              : 'Sortie de stock enregistrée avec succès'),
+          content: Text(_deliveryRequired
+              ? 'Livraison client créée — en attente d\'un transporteur'
+              : 'Sortie de stock enregistrée (${lines.length} produit(s))'),
         ),
       );
-
       Navigator.of(context).pop(true);
     } on ApiException catch (e) {
       setState(() {
@@ -152,117 +148,67 @@ class _StockOutFormScreenState extends State<StockOutFormScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Sortie de stock')),
       body: _isLoadingData
-          ? const LoadingView(message: 'Chargement des données...')
+          ? const LoadingView(message: 'Chargement...')
           : _dataError != null
               ? ErrorView(message: _dataError!, onRetry: _loadData)
-              : _products.isEmpty
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            const Icon(Icons.inventory_2_outlined, size: 64, color: Colors.grey),
-                            const SizedBox(height: 16),
-                            const Text(
-                              "Aucun produit disponible. Créez un produit avant de retirer du stock.",
-                              textAlign: TextAlign.center,
-                              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
-                            ),
-                          ],
-                        ),
+              : FormScreenLayout(
+                  children: [
+                    if (_saveError != null) ...[
+                      InfoBanner.error(message: _saveError!),
+                      const SizedBox(height: 16),
+                    ],
+                    DropdownButtonFormField<WarehouseModel>(
+                      initialValue: _selectedWarehouse,
+                      decoration: const InputDecoration(
+                        labelText: 'Entrepôt source *',
+                        border: OutlineInputBorder(),
                       ),
-                    )
-                  : _warehouses.isEmpty
-                      ? Center(
-                          child: Padding(
-                            padding: const EdgeInsets.all(24),
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                const Icon(Icons.store, size: 64, color: Colors.grey),
-                                const SizedBox(height: 16),
-                                const Text(
-                                  "Aucun entrepôt disponible. Créez un entrepôt avant de retirer du stock.",
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
-                                ),
-                              ],
-                            ),
-                          ),
-                        )
-                      : FormScreenLayout(
-                          children: [
-                            if (_saveError != null) ...[
-                              InfoBanner.error(message: _saveError!),
-                              const SizedBox(height: 16),
-                            ],
-                              DropdownButtonFormField<ProductModel>(
-                                initialValue: _selectedProduct,
-                                decoration: InputDecoration(
-                                  labelText: 'Produit *',
-                                  border: const OutlineInputBorder(),
-                                  errorText: _productError,
-                                ),
-                                items: _products.map((product) {
-                                  return DropdownMenuItem<ProductModel>(
-                                    value: product,
-                                    child: Text('${product.name} (${product.reference ?? ''})'),
-                                  );
-                                }).toList(),
-                                onChanged: _isSaving
-                                    ? null
-                                    : (value) {
-                                        setState(() {
-                                          _selectedProduct = value;
-                                          _productError = null;
-                                        });
-                                      },
-                              ),
-                              const SizedBox(height: 16),
-                              DropdownButtonFormField<WarehouseModel>(
-                                initialValue: _selectedWarehouse,
-                                decoration: InputDecoration(
-                                  labelText: 'Entrepôt source *',
-                                  border: const OutlineInputBorder(),
-                                  errorText: _warehouseError,
-                                ),
-                                items: _warehouses.map((warehouse) {
-                                  return DropdownMenuItem<WarehouseModel>(
-                                    value: warehouse,
-                                    child: Text(warehouse.name),
-                                  );
-                                }).toList(),
-                                onChanged: _isSaving
-                                    ? null
-                                    : (value) {
-                                        setState(() {
-                                          _selectedWarehouse = value;
-                                          _warehouseError = null;
-                                        });
-                                      },
-                              ),
-                              const SizedBox(height: 16),
-                              AppTextField(
-                                controller: _quantityController,
-                                label: 'Quantité *',
-                                keyboardType: TextInputType.number,
-                                errorText: _quantityError,
-                              ),
-                              const SizedBox(height: 16),
-                              AppTextField(
-                                controller: _reasonController,
-                                label: 'Raison',
-                              ),
-                              const SizedBox(height: 24),
-                              AppButton(
-                                label: 'Enregistrer la sortie',
-                                isLoading: _isSaving,
-                                onPressed: _submitForm,
-                                expanded: true,
-                              ),
-                            ],
-                          ),
+                      items: _warehouses
+                          .map((w) => DropdownMenuItem(value: w, child: Text(w.name)))
+                          .toList(),
+                      onChanged: _isSaving ? null : (v) => setState(() => _selectedWarehouse = v),
+                    ),
+                    const SizedBox(height: 16),
+                    MultiProductLinesEditor(
+                      products: _products,
+                      lines: _lines,
+                      enabled: !_isSaving,
+                      showValidationErrors: _showLineErrors,
+                      onChanged: (_) => setState(() {}),
+                    ),
+                    const SizedBox(height: 16),
+                    AppTextField(controller: _reasonController, label: 'Raison'),
+                    const SizedBox(height: 16),
+                    SwitchListTile(
+                      title: const Text('Livraison requise'),
+                      subtitle: const Text(
+                        'Le client ne vient pas à l\'entrepôt — un transporteur livrera',
+                      ),
+                      value: _deliveryRequired,
+                      onChanged: _isSaving ? null : (v) => setState(() => _deliveryRequired = v),
+                    ),
+                    if (_deliveryRequired) ...[
+                      const SizedBox(height: 8),
+                      AppTextField(
+                        controller: _clientNameController,
+                        label: 'Nom du client *',
+                      ),
+                      const SizedBox(height: 16),
+                      AppTextField(
+                        controller: _deliveryUrlController,
+                        label: 'URL Google Maps du client *',
+                        helperText: 'https://maps.google.com/...',
+                      ),
+                    ],
+                    const SizedBox(height: 24),
+                    AppButton(
+                      label: _deliveryRequired ? 'Créer la livraison' : 'Enregistrer la sortie',
+                      isLoading: _isSaving,
+                      onPressed: _submitForm,
+                      expanded: true,
+                    ),
+                  ],
+                ),
     );
   }
 }

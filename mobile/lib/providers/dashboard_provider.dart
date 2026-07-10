@@ -2,17 +2,25 @@ import 'package:flutter/foundation.dart';
 
 import '../core/network/api_exception.dart';
 import '../models/dashboard_kpi_model.dart';
+import '../models/warehouse_intelligence_model.dart';
 import '../services/dashboard_service.dart';
+import '../services/warehouse_intelligence_service.dart';
 
 class DashboardProvider extends ChangeNotifier {
   final DashboardService _dashboardService;
+  final WarehouseIntelligenceService _intelligenceService;
 
   bool isLoading = false;
   String? errorMessage;
   DashboardKpiModel? kpis;
+  List<RedistributionSuggestionModel> redistributionSuggestions = [];
 
-  DashboardProvider({DashboardService? dashboardService})
-      : _dashboardService = dashboardService ?? DashboardService();
+  DashboardProvider({
+    DashboardService? dashboardService,
+    WarehouseIntelligenceService? intelligenceService,
+  })  : _dashboardService = dashboardService ?? DashboardService(),
+        _intelligenceService =
+            intelligenceService ?? WarehouseIntelligenceService();
 
   @Deprecated('Use kpis instead')
   DashboardSummary? get summary => kpis == null
@@ -32,6 +40,12 @@ class DashboardProvider extends ChangeNotifier {
 
     try {
       kpis = await _dashboardService.getKpis();
+      try {
+        redistributionSuggestions =
+            await _intelligenceService.getRedistributionSuggestions();
+      } catch (_) {
+        redistributionSuggestions = [];
+      }
       errorMessage = null;
     } on ApiException catch (e) {
       errorMessage = e.message;

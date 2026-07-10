@@ -1,6 +1,7 @@
 class DashboardKpiModel {
   final int totalProducts;
   final int lowStockCount;
+  final int outOfStockCount;
   final int unreadNotifications;
   final int totalWarehouses;
   final int totalCategories;
@@ -21,6 +22,7 @@ class DashboardKpiModel {
   const DashboardKpiModel({
     required this.totalProducts,
     required this.lowStockCount,
+    required this.outOfStockCount,
     required this.unreadNotifications,
     required this.totalWarehouses,
     required this.totalCategories,
@@ -43,6 +45,7 @@ class DashboardKpiModel {
     return DashboardKpiModel(
       totalProducts: json['totalProducts'] as int? ?? 0,
       lowStockCount: json['lowStockCount'] as int? ?? 0,
+      outOfStockCount: json['outOfStockCount'] as int? ?? 0,
       unreadNotifications: json['unreadNotifications'] as int? ?? 0,
       totalWarehouses: json['totalWarehouses'] as int? ?? 0,
       totalCategories: json['totalCategories'] as int? ?? 0,

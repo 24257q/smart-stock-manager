@@ -8,6 +8,7 @@ class AssignableUserRoles {
     AppRole.companyAdmin,
     AppRole.stockManager,
     AppRole.inventoryEmployee,
+    AppRole.stockTransporter,
     AppRole.auditor,
   ];
 
@@ -21,6 +22,8 @@ class AssignableUserRoles {
         return 'Responsable stock';
       case AppRole.inventoryEmployee:
         return 'Employé inventaire';
+      case AppRole.stockTransporter:
+        return 'Transporteur stock';
       case AppRole.auditor:
         return 'Auditeur';
       case AppRole.superAdmin:

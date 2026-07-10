@@ -1,4 +1,7 @@
 import 'package:go_router/go_router.dart';
+import '../../core/routing/page_transitions.dart';
+import '../../core/routing/app_routes.dart';
+import '../../core/routing/transporter_route_guard.dart';
 import '../../providers/auth_provider.dart';
 import '../../models/inbox_model.dart';
 import '../../screens/notifications/notifications_screen.dart';
@@ -13,8 +16,13 @@ import '../../screens/products/product_list_screen.dart';
 import '../../screens/settings/settings_screen.dart';
 import '../../screens/settings/change_password_screen.dart';
 import '../../screens/splash_screen.dart';
-import '../../screens/stocks/stock_list_screen.dart';
+import '../../screens/stocks/stock_warehouse_list_screen.dart';
+import '../../screens/stocks/stock_by_warehouse_screen.dart';
+import '../../screens/transports/transporter_home_screen.dart';
+import '../../screens/transports/transport_task_list_screen.dart';
+import '../../screens/transports/transport_task_detail_screen.dart';
 import '../../screens/warehouses/warehouse_list_screen.dart';
+import '../../screens/warehouses/warehouse_detail_screen.dart';
 import '../../screens/warehouses/warehouse_form_screen.dart';
 import '../../screens/movements/stock_in_form_screen.dart';
 import '../../screens/movements/stock_out_form_screen.dart';
@@ -49,9 +57,21 @@ GoRouter createAppRouter(AuthProvider authProvider) {
         return '/login';
       }
 
-      if (isAuthenticated &&
-          (location == '/login' || location == '/register-company')) {
-        return '/dashboard';
+      if (isAuthenticated) {
+        final home = AppRoutes.homeForRole(authProvider.currentUser?.appRole);
+
+        if (location == '/login' || location == '/register-company') {
+          return home;
+        }
+
+        if (authProvider.isStockTransporter) {
+          if (location == AppRoutes.dashboard) {
+            return AppRoutes.transporterHome;
+          }
+          if (!AppRoutes.isTransporterAllowed(location)) {
+            return AppRoutes.transporterHome;
+          }
+        }
       }
 
       return null;
@@ -63,19 +83,37 @@ GoRouter createAppRouter(AuthProvider authProvider) {
       ),
       GoRoute(
         path: '/login',
-        builder: (context, state) => const LoginScreen(),
+        pageBuilder: (context, state) => fadeSlidePage(
+          key: state.pageKey,
+          child: const LoginScreen(),
+        ),
       ),
       GoRoute(
         path: '/register-company',
-        builder: (context, state) => const RegisterCompanyScreen(),
+        pageBuilder: (context, state) => fadeSlidePage(
+          key: state.pageKey,
+          child: const RegisterCompanyScreen(),
+        ),
       ),
       GoRoute(
         path: '/dashboard',
-        builder: (context, state) => const DashboardScreen(),
+        pageBuilder: (context, state) => fadeSlidePage(
+          key: state.pageKey,
+          child: const TransporterRouteGuard(
+            child: DashboardScreen(),
+          ),
+        ),
+      ),
+      GoRoute(
+        path: '/transporter/deliveries',
+        builder: (context, state) => const TransporterHomeScreen(),
       ),
       GoRoute(
         path: '/products',
-        builder: (context, state) => const ProductListScreen(),
+        pageBuilder: (context, state) => fadeSlidePage(
+          key: state.pageKey,
+          child: const ProductListScreen(),
+        ),
         routes: [
           GoRoute(
             path: 'new',
@@ -115,7 +153,35 @@ GoRouter createAppRouter(AuthProvider authProvider) {
       ),
       GoRoute(
         path: '/stocks',
-        builder: (context, state) => const StockListScreen(),
+        pageBuilder: (context, state) => fadeSlidePage(
+          key: state.pageKey,
+          child: const StockWarehouseListScreen(),
+        ),
+        routes: [
+          GoRoute(
+            path: 'warehouse/:warehouseId',
+            builder: (context, state) {
+              final id = int.parse(state.pathParameters['warehouseId']!);
+              return StockByWarehouseScreen(warehouseId: id);
+            },
+          ),
+        ],
+      ),
+      GoRoute(
+        path: '/transports',
+        pageBuilder: (context, state) => fadeSlidePage(
+          key: state.pageKey,
+          child: const TransportTaskListScreen(),
+        ),
+        routes: [
+          GoRoute(
+            path: ':id',
+            builder: (context, state) {
+              final id = int.parse(state.pathParameters['id']!);
+              return TransportTaskDetailScreen(taskId: id);
+            },
+          ),
+        ],
       ),
       GoRoute(
         path: '/alerts',
@@ -123,13 +189,16 @@ GoRouter createAppRouter(AuthProvider authProvider) {
       ),
       GoRoute(
         path: '/notifications',
-        builder: (context, state) {
+        pageBuilder: (context, state) {
           final categoryParam = state.uri.queryParameters['category'];
           InboxCategory? initialCategory;
           if (categoryParam == 'ALERT') {
             initialCategory = InboxCategory.alert;
           }
-          return NotificationsScreen(initialCategory: initialCategory);
+          return fadeSlidePage(
+            key: state.pageKey,
+            child: NotificationsScreen(initialCategory: initialCategory),
+          );
         },
       ),
       GoRoute(
@@ -142,7 +211,10 @@ GoRouter createAppRouter(AuthProvider authProvider) {
       ),
       GoRoute(
         path: '/settings',
-        builder: (context, state) => const SettingsScreen(),
+        pageBuilder: (context, state) => fadeSlidePage(
+          key: state.pageKey,
+          child: const SettingsScreen(),
+        ),
         routes: [
           GoRoute(
             path: 'change-password',
@@ -152,8 +224,10 @@ GoRouter createAppRouter(AuthProvider authProvider) {
       ),
       GoRoute(
         path: '/users',
-        builder: (context, state) =>
-            const ManageUsersGuard(child: UserListScreen()),
+        pageBuilder: (context, state) => fadeSlidePage(
+          key: state.pageKey,
+          child: const ManageUsersGuard(child: UserListScreen()),
+        ),
         routes: [
           GoRoute(
             path: 'new',
@@ -171,7 +245,10 @@ GoRouter createAppRouter(AuthProvider authProvider) {
       ),
       GoRoute(
         path: '/categories',
-        builder: (context, state) => const CategoryListScreen(),
+        pageBuilder: (context, state) => fadeSlidePage(
+          key: state.pageKey,
+          child: const CategoryListScreen(),
+        ),
         routes: [
           GoRoute(
             path: 'new',
@@ -194,7 +271,10 @@ GoRouter createAppRouter(AuthProvider authProvider) {
       ),
       GoRoute(
         path: '/warehouses',
-        builder: (context, state) => const WarehouseListScreen(),
+        pageBuilder: (context, state) => fadeSlidePage(
+          key: state.pageKey,
+          child: const WarehouseListScreen(),
+        ),
         routes: [
           GoRoute(
             path: 'new',
@@ -213,6 +293,13 @@ GoRouter createAppRouter(AuthProvider authProvider) {
               );
             },
           ),
+          GoRoute(
+            path: ':id',
+            builder: (context, state) {
+              final id = int.parse(state.pathParameters['id']!);
+              return WarehouseDetailScreen(warehouseId: id);
+            },
+          ),
         ],
       ),
       GoRoute(
@@ -227,8 +314,17 @@ GoRouter createAppRouter(AuthProvider authProvider) {
       ),
       GoRoute(
         path: '/movements/transfer',
-        builder: (context, state) =>
-            const MovementGuard(child: StockTransferFormScreen()),
+        builder: (context, state) {
+          final q = state.uri.queryParameters;
+          return TransferGuard(
+            child: StockTransferFormScreen(
+              prefilledSourceWarehouseId: int.tryParse(q['sourceWarehouseId'] ?? ''),
+              prefilledDestinationWarehouseId: int.tryParse(q['destWarehouseId'] ?? ''),
+              prefilledProductId: int.tryParse(q['productId'] ?? ''),
+              prefilledQuantity: int.tryParse(q['quantity'] ?? ''),
+            ),
+          );
+        },
       ),
       GoRoute(
         path: '/movements/adjustment',
@@ -239,7 +335,10 @@ GoRouter createAppRouter(AuthProvider authProvider) {
       ),
       GoRoute(
         path: '/movements/history',
-        builder: (context, state) => const MovementHistoryScreen(),
+        pageBuilder: (context, state) => fadeSlidePage(
+          key: state.pageKey,
+          child: const MovementHistoryScreen(),
+        ),
       ),
       GoRoute(
         path: '/scanner/barcode',

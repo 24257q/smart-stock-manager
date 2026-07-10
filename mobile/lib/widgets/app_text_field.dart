@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../core/theme/app_motion.dart';
+import '../core/theme/app_spacing.dart';
+
 class AppTextField extends StatefulWidget {
   final TextEditingController controller;
   final String label;
@@ -30,6 +33,7 @@ class AppTextField extends StatefulWidget {
 
 class _AppTextFieldState extends State<AppTextField> {
   late bool _obscured;
+  bool _focused = false;
 
   @override
   void initState() {
@@ -47,25 +51,74 @@ class _AppTextFieldState extends State<AppTextField> {
 
   @override
   Widget build(BuildContext context) {
-    return TextField(
-      controller: widget.controller,
-      obscureText: _obscured,
-      keyboardType: widget.keyboardType,
-      maxLines: widget.obscureText || widget.enablePasswordToggle ? 1 : widget.maxLines,
-      decoration: InputDecoration(
-        labelText: widget.label,
-        errorText: widget.errorText,
-        helperText: widget.helperText,
-        prefixIcon: widget.prefixIcon != null ? Icon(widget.prefixIcon) : null,
-        suffixIcon: widget.enablePasswordToggle
-            ? IconButton(
-                icon: Icon(
-                  _obscured ? Icons.visibility_outlined : Icons.visibility_off_outlined,
-                ),
-                onPressed: () => setState(() => _obscured = !_obscured),
-              )
-            : null,
-      ),
+    final theme = Theme.of(context);
+    final hasError = widget.errorText != null && widget.errorText!.isNotEmpty;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Focus(
+          onFocusChange: (f) => setState(() => _focused = f),
+          child: AnimatedContainer(
+            duration: AppMotion.normal,
+            curve: AppMotion.standard,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(AppSpacing.inputRadius),
+              boxShadow: _focused
+                  ? [
+                      BoxShadow(
+                        color: theme.colorScheme.primary.withValues(alpha: 0.15),
+                        blurRadius: 12,
+                        offset: const Offset(0, 4),
+                      ),
+                    ]
+                  : null,
+            ),
+            child: TextField(
+              controller: widget.controller,
+              obscureText: _obscured,
+              keyboardType: widget.keyboardType,
+              maxLines:
+                  widget.obscureText || widget.enablePasswordToggle ? 1 : widget.maxLines,
+              decoration: InputDecoration(
+                labelText: widget.label,
+                helperText: widget.helperText,
+                prefixIcon: widget.prefixIcon != null ? Icon(widget.prefixIcon) : null,
+                suffixIcon: widget.enablePasswordToggle
+                    ? IconButton(
+                        icon: Icon(
+                          _obscured
+                              ? Icons.visibility_outlined
+                              : Icons.visibility_off_outlined,
+                        ),
+                        onPressed: () => setState(() => _obscured = !_obscured),
+                      )
+                    : null,
+              ),
+            ),
+          ),
+        ),
+        AnimatedSwitcher(
+          duration: AppMotion.normal,
+          transitionBuilder: (child, animation) => SizeTransition(
+            sizeFactor: animation,
+            child: FadeTransition(opacity: animation, child: child),
+          ),
+          child: hasError
+              ? Padding(
+                  key: ValueKey(widget.errorText),
+                  padding: const EdgeInsets.only(top: 6, left: 4),
+                  child: Text(
+                    widget.errorText!,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.error,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                )
+              : const SizedBox.shrink(key: ValueKey('no-error')),
+        ),
+      ],
     );
   }
 }

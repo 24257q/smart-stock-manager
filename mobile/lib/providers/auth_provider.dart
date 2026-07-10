@@ -28,6 +28,8 @@ class AuthProvider extends ChangeNotifier {
 
   bool get isInventoryEmployee => _permissions.isInventoryEmployee;
 
+  bool get isStockTransporter => _permissions.isStockTransporter;
+
   bool get isAuditor => _permissions.isAuditor;
 
   bool get isReadOnly => _permissions.isReadOnly;
@@ -41,6 +43,8 @@ class AuthProvider extends ChangeNotifier {
   bool get canManageWarehouses => _permissions.canManageWarehouses;
 
   bool get canPerformStockMovements => _permissions.canPerformStockMovements;
+
+  bool get canPerformTransfers => _permissions.canPerformTransfers;
 
   bool get canAdjustStock => _permissions.canAdjustStock;
 

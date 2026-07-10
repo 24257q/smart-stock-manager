@@ -11,6 +11,8 @@ public final class WarehouseMapper {
                 warehouse.getCompany().getId(),
                 warehouse.getName(),
                 warehouse.getLocation(),
+                warehouse.getLatitude(),
+                warehouse.getLongitude(),
                 warehouse.getActive(),
                 warehouse.getCreatedAt(),
                 warehouse.getUpdatedAt()

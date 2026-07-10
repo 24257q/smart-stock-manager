@@ -12,6 +12,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import com.example.stockmanager.event.AfterCommitEventPublisher;
+import com.example.stockmanager.email.EmailDedupService;
 import com.example.stockmanager.notification.NotificationService;
 import com.example.stockmanager.user.User;
 
@@ -33,6 +34,8 @@ class AlertServiceTest {
     private AfterCommitEventPublisher eventPublisher;
     @Mock
     private NotificationService notificationService;
+    @Mock
+    private EmailDedupService emailDedupService;
 
     @InjectMocks
     private AlertService alertService;
@@ -70,6 +73,30 @@ class AlertServiceTest {
 
         verify(alertRepository, never()).save(any(Alert.class));
         verify(eventPublisher, never()).publish(any());
+    }
+
+    @Test
+    void checkAndCreateLowStockAlert_upgradesToOutOfStock() {
+        Stock stock = buildStock(0, 10);
+        when(stockRepository.findByProductIdAndWarehouseId(10L, 20L)).thenReturn(Optional.of(stock));
+        Alert existing = new Alert();
+        existing.setId(50L);
+        existing.setType(AlertType.LOW_STOCK);
+        existing.setCompany(stock.getCompany());
+        existing.setProduct(stock.getProduct());
+        existing.setWarehouse(stock.getWarehouse());
+        when(alertRepository.findByProductIdAndWarehouseIdAndReadFalseAndDismissedFalseAndCompanyId(10L, 20L, 1L))
+                .thenReturn(Optional.of(existing));
+        when(alertRepository.save(any(Alert.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        User actor = new User();
+        actor.setId(1L);
+        actor.setEmail("admin@test.com");
+        when(currentUserService.getCurrentUser()).thenReturn(actor);
+
+        alertService.checkAndCreateLowStockAlert(10L, 20L);
+
+        verify(alertRepository).save(argThat(alert -> alert.getType() == AlertType.OUT_OF_STOCK));
+        verify(eventPublisher).publish(any());
     }
 
     private Stock buildStock(int quantity, int minThreshold) {

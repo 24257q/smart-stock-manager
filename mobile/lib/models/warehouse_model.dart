@@ -3,7 +3,8 @@ class WarehouseModel {
   final int companyId;
   final String name;
   final String? location;
-  final String? description;
+  final double? latitude;
+  final double? longitude;
   final bool active;
   final DateTime? createdAt;
   final DateTime? updatedAt;
@@ -13,7 +14,8 @@ class WarehouseModel {
     required this.companyId,
     required this.name,
     this.location,
-    this.description,
+    this.latitude,
+    this.longitude,
     required this.active,
     this.createdAt,
     this.updatedAt,
@@ -25,7 +27,8 @@ class WarehouseModel {
       companyId: json['companyId'] as int? ?? 0,
       name: json['name'] as String? ?? '',
       location: json['location'] as String?,
-      description: json['description'] as String?,
+      latitude: (json['latitude'] as num?)?.toDouble(),
+      longitude: (json['longitude'] as num?)?.toDouble(),
       active: json['active'] as bool? ?? true,
       createdAt: json['createdAt'] != null
           ? DateTime.tryParse(json['createdAt'] as String)
@@ -42,10 +45,13 @@ class WarehouseModel {
       'companyId': companyId,
       'name': name,
       'location': location,
-      'description': description,
+      'latitude': latitude,
+      'longitude': longitude,
       'active': active,
       'createdAt': createdAt?.toIso8601String(),
       'updatedAt': updatedAt?.toIso8601String(),
     };
   }
+
+  bool get hasCoordinates => latitude != null && longitude != null;
 }

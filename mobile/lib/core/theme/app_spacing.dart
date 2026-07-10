@@ -8,13 +8,18 @@ abstract final class AppSpacing {
   static const double xxl = 48;
 
   static const double pagePadding = 24;
-  static const double cardRadius = 16;
-  static const double buttonRadius = 12;
-  static const double inputRadius = 12;
+  static const double mobilePagePadding = 16;
+  static const double cardRadius = 20;
+  static const double cardRadiusSm = 14;
+  static const double buttonRadius = 14;
+  static const double inputRadius = 14;
+  static const double chipRadius = 24;
 
   static const double maxFormWidth = 560;
-  static const double maxLoginWidth = 480;
-  static const double maxContentWidth = 1200;
+  static const double maxLoginWidth = 440;
+  static const double maxContentWidth = 1280;
 
   static const double splitLayoutBreakpoint = 900;
+  static const double tabletBreakpoint = 600;
+  static const double desktopBreakpoint = 1024;
 }

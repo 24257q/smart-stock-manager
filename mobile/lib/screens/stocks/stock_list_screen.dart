@@ -8,6 +8,7 @@ import '../../providers/auth_provider.dart';
 import '../../providers/notification_provider.dart';
 import '../../providers/stock_provider.dart';
 import '../../core/theme/app_spacing.dart';
+import '../../core/theme/responsive.dart';
 import '../../widgets/empty_view.dart';
 import '../../widgets/error_view.dart';
 import '../../widgets/info_banner.dart';
@@ -118,7 +119,7 @@ class _StockListScreenState extends State<StockListScreen> {
               : Column(
                   children: [
                     Padding(
-                      padding: const EdgeInsets.all(AppSpacing.pagePadding),
+                      padding: EdgeInsets.all(Responsive.pagePadding(context)),
                       child: const InfoBanner(
                         message:
                             'Le stock est calculé par produit et par entrepôt à partir des mouvements.',
@@ -133,8 +134,8 @@ class _StockListScreenState extends State<StockListScreen> {
                           : RefreshIndicator(
                               onRefresh: stockProvider.loadStocks,
                               child: ListView.separated(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: AppSpacing.pagePadding,
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: Responsive.pagePadding(context),
                                 ),
                                 itemCount: stockProvider.stocks.length,
                                 separatorBuilder: (_, index) =>

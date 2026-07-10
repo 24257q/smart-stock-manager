@@ -1,3 +1,5 @@
+import '../core/l10n/app_localizations.dart';
+
 enum InboxCategory {
   alert,
   stockMovement,
@@ -42,6 +44,19 @@ enum InboxCategory {
         return 'Système';
       case InboxCategory.redistribution:
         return 'Redistribution';
+    }
+  }
+
+  String localizedLabel(AppLocalizations l10n) {
+    switch (this) {
+      case InboxCategory.alert:
+        return l10n.inboxCategoryAlerts;
+      case InboxCategory.stockMovement:
+        return l10n.inboxCategoryMovements;
+      case InboxCategory.system:
+        return l10n.inboxCategorySystem;
+      case InboxCategory.redistribution:
+        return l10n.inboxCategoryRedistribution;
     }
   }
 }

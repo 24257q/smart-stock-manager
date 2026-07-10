@@ -28,7 +28,8 @@ class WarehouseService {
   Future<WarehouseModel> createWarehouse({
     required String name,
     String? location,
-    String? description,
+    double? latitude,
+    double? longitude,
     bool active = true,
   }) async {
     final response = await _apiClient.post<WarehouseModel>(
@@ -36,7 +37,8 @@ class WarehouseService {
       data: {
         'name': name,
         'location': location,
-        'description': description,
+        'latitude': latitude,
+        'longitude': longitude,
         'active': active,
       },
       fromJson: (json) => WarehouseModel.fromJson(json as Map<String, dynamic>),
@@ -48,7 +50,8 @@ class WarehouseService {
     required int id,
     required String name,
     String? location,
-    String? description,
+    double? latitude,
+    double? longitude,
     bool active = true,
   }) async {
     final response = await _apiClient.put<WarehouseModel>(
@@ -56,7 +59,8 @@ class WarehouseService {
       data: {
         'name': name,
         'location': location,
-        'description': description,
+        'latitude': latitude,
+        'longitude': longitude,
         'active': active,
       },
       fromJson: (json) => WarehouseModel.fromJson(json as Map<String, dynamic>),

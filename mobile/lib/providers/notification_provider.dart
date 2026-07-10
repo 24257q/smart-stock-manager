@@ -120,7 +120,7 @@ class NotificationProvider extends ChangeNotifier {
 
   void _scheduleRefresh() {
     _refreshDebounce?.cancel();
-    _refreshDebounce = Timer(const Duration(milliseconds: 300), () {
+    _refreshDebounce = Timer(const Duration(milliseconds: 100), () {
       refresh(silent: true);
     });
   }
@@ -142,26 +142,43 @@ class NotificationProvider extends ChangeNotifier {
       pendingSyncCount = await OfflineQueueService().pendingCount();
 
       if (isOnline) {
-        items = await _inboxService.getInbox();
-        unreadCount = items.where((item) => !item.read).length;
+        final results = await Future.wait([
+          _inboxService.getUnreadCount(),
+          _inboxService.getInbox(),
+        ]);
+        unreadCount = results[0] as int;
+        items = results[1] as List<InboxItemModel>;
+      } else {
+        unreadCount = 0;
       }
 
       if (!silent) {
         isLoading = false;
       }
       notifyListeners();
-    } catch (e) {
+    } catch (e, stackTrace) {
+      debugPrint('Notification refresh failed: $e');
+      debugPrint('$stackTrace');
       if (!silent) {
         errorMessage = 'Impossible de charger le centre de notifications';
         isLoading = false;
-        notifyListeners();
       }
+      notifyListeners();
     }
   }
 
   Future<void> markAsRead(InboxItemModel item) async {
     await _inboxService.markAsRead(item.sourceType, item.sourceId);
     await refresh();
+  }
+
+  Future<void> markAllVisibleAsRead() async {
+    try {
+      await _inboxService.markAllAsRead();
+      await refresh(silent: true);
+    } catch (_) {
+      // Non-blocking: badge will sync on next refresh
+    }
   }
 
   Future<void> dismiss(InboxItemModel item) async {

@@ -35,17 +35,24 @@ public class InboxService {
 
     @Transactional(readOnly = true)
     public List<InboxItemResponse> findAll(Long requestedCompanyId, InboxCategory categoryFilter) {
+        currentUserService.assertNotStockTransporter();
         return mergeInbox(requestedCompanyId, categoryFilter, false);
     }
 
     @Transactional(readOnly = true)
     public List<InboxItemResponse> findUnread(Long requestedCompanyId, InboxCategory categoryFilter) {
+        currentUserService.assertNotStockTransporter();
         return mergeInbox(requestedCompanyId, categoryFilter, true);
+    }
+
+    @Transactional(readOnly = true)
+    public long countUnread(Long requestedCompanyId, InboxCategory categoryFilter) {
+        currentUserService.assertNotStockTransporter();
+        return mergeInbox(requestedCompanyId, categoryFilter, true).size();
     }
 
     @Transactional
     public InboxItemResponse markAsRead(String sourceType, Long sourceId) {
-        currentUserService.assertCanModify();
         if ("ALERT".equalsIgnoreCase(sourceType)) {
             AlertResponse alert = alertService.markAsRead(sourceId);
             return fromAlert(alert);
@@ -59,7 +66,6 @@ public class InboxService {
 
     @Transactional
     public InboxItemResponse dismiss(String sourceType, Long sourceId) {
-        currentUserService.assertCanModify();
         if ("ALERT".equalsIgnoreCase(sourceType)) {
             AlertResponse alert = alertService.dismiss(sourceId);
             return fromAlert(alert);
@@ -69,6 +75,19 @@ public class InboxService {
             return fromNotification(notification);
         }
         throw new BadRequestException("Unknown inbox source type: " + sourceType);
+    }
+
+    @Transactional
+    public int markAllUnreadAsRead(Long requestedCompanyId, InboxCategory categoryFilter) {
+        List<InboxItemResponse> unread = findUnread(requestedCompanyId, categoryFilter);
+        int count = 0;
+        for (InboxItemResponse item : unread) {
+            if (!item.read()) {
+                markAsRead(item.sourceType(), item.sourceId());
+                count++;
+            }
+        }
+        return count;
     }
 
     private List<InboxItemResponse> mergeInbox(
@@ -167,6 +186,7 @@ public class InboxService {
             case LOW_STOCK, OUT_OF_STOCK -> InboxCategory.ALERT;
             case STOCK_MOVEMENT -> InboxCategory.STOCK_MOVEMENT;
             case REDISTRIBUTION -> InboxCategory.REDISTRIBUTION;
+            case TRANSPORT -> InboxCategory.SYSTEM;
             case SYSTEM -> InboxCategory.SYSTEM;
         };
     }
@@ -175,6 +195,7 @@ public class InboxService {
         return switch (type) {
             case OUT_OF_STOCK -> InboxPriority.CRITICAL;
             case LOW_STOCK, REDISTRIBUTION -> InboxPriority.HIGH;
+            case TRANSPORT -> InboxPriority.HIGH;
             case STOCK_MOVEMENT -> InboxPriority.NORMAL;
             case SYSTEM -> InboxPriority.LOW;
         };

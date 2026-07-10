@@ -1,7 +1,8 @@
 package com.example.stockmanager.event;
 
-import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.event.TransactionPhase;
+import org.springframework.transaction.event.TransactionalEventListener;
 
 @Component
 public class StockMovementEventListener {
@@ -12,7 +13,7 @@ public class StockMovementEventListener {
         this.domainEventProcessor = domainEventProcessor;
     }
 
-    @EventListener
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onStockMovementCompleted(StockMovementCompletedEvent event) {
         domainEventProcessor.handleStockMovementCompleted(event);
     }

@@ -61,11 +61,13 @@ public class DashboardKpiService {
 
     @Transactional(readOnly = true)
     public DashboardKpiResponse getKpis(Long requestedCompanyId) {
+        currentUserService.assertNotStockTransporter();
         Long companyId = resolveCompanyId(requestedCompanyId);
         InventoryIntelligenceResponse intel = inventoryIntelligenceService.analyze(companyId);
 
         int products = productRepository.findAllByCompanyId(companyId).size();
         int lowStock = stockRepository.findLowStockByCompanyId(companyId).size();
+        int outOfStock = (int) stockRepository.countOutOfStockByCompanyId(companyId);
         int unread = inboxService.findUnread(companyId, null).stream()
                 .filter(i -> !i.read())
                 .toList()
@@ -83,6 +85,7 @@ public class DashboardKpiService {
         return new DashboardKpiResponse(
                 products,
                 lowStock,
+                outOfStock,
                 unread,
                 warehouses,
                 categories,

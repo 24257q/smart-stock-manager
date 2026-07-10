@@ -4,6 +4,7 @@ enum AppRole {
   companyAdmin,
   stockManager,
   inventoryEmployee,
+  stockTransporter,
   auditor;
 
   /// Parses API role string (e.g. `COMPANY_ADMIN`).
@@ -18,6 +19,8 @@ enum AppRole {
         return AppRole.stockManager;
       case 'INVENTORY_EMPLOYEE':
         return AppRole.inventoryEmployee;
+      case 'STOCK_TRANSPORTER':
+        return AppRole.stockTransporter;
       case 'AUDITOR':
         return AppRole.auditor;
       default:
@@ -36,6 +39,8 @@ enum AppRole {
         return 'STOCK_MANAGER';
       case AppRole.inventoryEmployee:
         return 'INVENTORY_EMPLOYEE';
+      case AppRole.stockTransporter:
+        return 'STOCK_TRANSPORTER';
       case AppRole.auditor:
         return 'AUDITOR';
     }

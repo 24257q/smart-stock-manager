@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/network/api_exception.dart';
 import '../../models/warehouse_intelligence_model.dart';
@@ -222,6 +223,15 @@ class _WarehouseIntelligenceScreenState extends State<WarehouseIntelligenceScree
                 'Suggestion : transférer ${s.suggestedQuantity} unités',
               ),
               isThreeLine: true,
+              trailing: const Icon(Icons.arrow_forward),
+              onTap: () {
+                context.push(
+                  '/movements/transfer?sourceWarehouseId=${s.fromWarehouseId}'
+                  '&destWarehouseId=${s.toWarehouseId}'
+                  '&productId=${s.productId}'
+                  '&quantity=${s.suggestedQuantity}',
+                );
+              },
             ),
           );
         },

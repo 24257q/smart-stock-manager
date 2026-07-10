@@ -38,7 +38,7 @@ class WarehouseIntelligenceServiceTest {
         when(currentUserService.isSuperAdmin()).thenReturn(false);
         when(currentUserService.requireCompanyId()).thenReturn(1L);
         when(warehouseService.findAll(1L)).thenReturn(List.of(
-                new WarehouseResponse(10L, 1L, "Main", "Paris", true, null, null)));
+                new WarehouseResponse(10L, 1L, "Main", "Paris", null, null, true, null, null)));
         when(stockRepository.findAllByWarehouseIdAndCompanyId(10L, 1L)).thenReturn(List.of());
 
         List<WarehouseMetricsResponse> metrics = warehouseIntelligenceService.getAllMetrics(null);
@@ -75,7 +75,7 @@ class WarehouseIntelligenceServiceTest {
         when(currentUserService.isSuperAdmin()).thenReturn(false);
         when(currentUserService.requireCompanyId()).thenReturn(1L);
         when(warehouseService.findAll(1L)).thenReturn(List.of(
-                new WarehouseResponse(10L, 1L, "Main", "Paris", true, null, null)));
+                new WarehouseResponse(10L, 1L, "Main", "Paris", null, null, true, null, null)));
 
         Product product = new Product();
         product.setId(5L);

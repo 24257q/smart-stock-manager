@@ -1,6 +1,7 @@
 package com.example.stockmanager.movement;
 
 import com.example.stockmanager.company.Company;
+import com.example.stockmanager.operation.StockOperation;
 import com.example.stockmanager.product.Product;
 import com.example.stockmanager.user.User;
 import com.example.stockmanager.warehouse.Warehouse;
@@ -53,6 +54,10 @@ public class StockMovement {
     private Integer newQuantity;
 
     private String reason;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "operation_id")
+    private StockOperation operation;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
@@ -148,6 +153,14 @@ public class StockMovement {
 
     public void setReason(String reason) {
         this.reason = reason;
+    }
+
+    public StockOperation getOperation() {
+        return operation;
+    }
+
+    public void setOperation(StockOperation operation) {
+        this.operation = operation;
     }
 
     public LocalDateTime getCreatedAt() {

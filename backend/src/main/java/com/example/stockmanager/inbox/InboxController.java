@@ -37,6 +37,26 @@ public class InboxController {
         return ApiResponse.success(inboxService.findUnread(companyId, category));
     }
 
+    @GetMapping("/unread/count")
+    @Operation(summary = "Count unread inbox items (deduplicated)")
+    public ApiResponse<InboxUnreadCountResponse> countUnread(
+            @RequestParam(required = false) Long companyId,
+            @RequestParam(required = false) InboxCategory category) {
+        return ApiResponse.success(new InboxUnreadCountResponse(inboxService.countUnread(companyId, category)));
+    }
+
+    @PutMapping("/mark-all-read")
+    @Operation(summary = "Mark all unread inbox items as read")
+    public ApiResponse<InboxUnreadCountResponse> markAllRead(
+            @RequestParam(required = false) Long companyId,
+            @RequestParam(required = false) InboxCategory category) {
+        int marked = inboxService.markAllUnreadAsRead(companyId, category);
+        long remaining = inboxService.countUnread(companyId, category);
+        return ApiResponse.success(
+                marked + " item(s) marked as read",
+                new InboxUnreadCountResponse(remaining));
+    }
+
     @PutMapping("/{sourceType}/{sourceId}/read")
     @Operation(summary = "Mark an inbox item as read (sourceType: ALERT or NOTIFICATION)")
     public ApiResponse<InboxItemResponse> markAsRead(

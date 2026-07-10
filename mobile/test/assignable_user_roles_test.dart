@@ -9,13 +9,14 @@ void main() {
         AssignableUserRoles.values.contains(AppRole.superAdmin),
         isFalse,
       );
-      expect(AssignableUserRoles.values, hasLength(4));
+      expect(AssignableUserRoles.values, hasLength(5));
     });
 
     test('includes company-scoped roles only', () {
       expect(AssignableUserRoles.values, contains(AppRole.companyAdmin));
       expect(AssignableUserRoles.values, contains(AppRole.stockManager));
       expect(AssignableUserRoles.values, contains(AppRole.inventoryEmployee));
+      expect(AssignableUserRoles.values, contains(AppRole.stockTransporter));
       expect(AssignableUserRoles.values, contains(AppRole.auditor));
     });
 
@@ -31,6 +32,10 @@ void main() {
       expect(
         AssignableUserRoles.labelForApiValue('INVENTORY_EMPLOYEE'),
         'Employé inventaire',
+      );
+      expect(
+        AssignableUserRoles.labelForApiValue('STOCK_TRANSPORTER'),
+        'Transporteur stock',
       );
       expect(
         AssignableUserRoles.labelForApiValue('AUDITOR'),

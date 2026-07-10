@@ -28,6 +28,25 @@ class InboxService {
     return response.data ?? [];
   }
 
+  Future<int> getUnreadCount() async {
+    final response = await _apiClient.get<Map<String, dynamic>>(
+      '/inbox/unread/count',
+      fromJson: (json) => json as Map<String, dynamic>,
+    );
+    final data = response.data;
+    if (data == null) return 0;
+    return (data['count'] as num?)?.toInt() ?? 0;
+  }
+
+  Future<int> markAllAsRead({InboxCategory? category}) async {
+    final response = await _apiClient.put<Map<String, dynamic>>(
+      '/inbox/mark-all-read',
+      queryParameters: category != null ? {'category': category.apiValue} : null,
+      fromJson: (json) => json as Map<String, dynamic>,
+    );
+    return (response.data?['count'] as num?)?.toInt() ?? 0;
+  }
+
   Future<InboxItemModel> markAsRead(String sourceType, int sourceId) async {
     final response = await _apiClient.put<InboxItemModel>(
       '/inbox/$sourceType/$sourceId/read',

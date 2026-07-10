@@ -52,6 +52,9 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
 
             LocalDateTime since);
 
+    Optional<Notification> findTopByCompanyIdAndTypeAndEntityTypeAndEntityIdAndDismissedFalseOrderByCreatedAtDesc(
+            Long companyId, NotificationType type, String entityType, Long entityId);
+
     List<Notification> findByCompanyIdAndEntityTypeAndEntityIdAndDismissedFalse(
 
             Long companyId, String entityType, Long entityId);

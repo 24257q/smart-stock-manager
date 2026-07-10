@@ -7,6 +7,8 @@ public record WarehouseResponse(
         Long companyId,
         String name,
         String location,
+        Double latitude,
+        Double longitude,
         Boolean active,
         LocalDateTime createdAt,
         LocalDateTime updatedAt

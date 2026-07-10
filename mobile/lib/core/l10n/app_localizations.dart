@@ -57,6 +57,16 @@ class AppLocalizations {
         'Performance, surstock et redistribution',
         'Performance, overstock and redistribution',
       );
+  String get redistributionTitle =>
+      _t('Redistribution', 'Redistribution');
+  String get redistributionSuggestions =>
+      _t('Suggestions actives', 'Active suggestions');
+  String get redistributionUnits =>
+      _t('Unités à transférer', 'Units to transfer');
+  String get redistributionProducts =>
+      _t('Produits concernés', 'Products affected');
+  String get redistributionWarehouses =>
+      _t('Entrepôts impliqués', 'Warehouses involved');
   String get users => _t('Utilisateurs', 'Users');
   String get usersDesc =>
       _t('Gestion des comptes et rôles', 'Accounts and roles');
@@ -130,6 +140,67 @@ class AppLocalizations {
   String get fillAllFields =>
       _t('Veuillez remplir tous les champs', 'Please fill in all fields');
   String get shortcuts => _t('Raccourcis', 'Shortcuts');
+
+  // Dashboard extras
+  String get statInventoryValue => _t('Valeur stock', 'Inventory value');
+  String get statStockouts => _t('Ruptures', 'Stockouts');
+  String get deliveriesSection => _t('Livraisons', 'Deliveries');
+  String get deliveriesSectionSubtitle => _t(
+        'Transferts et livraisons clients disponibles',
+        'Available transfers and client deliveries',
+      );
+  String get availableDeliveries => _t('Livraisons disponibles', 'Available deliveries');
+  String get availableDeliveriesDesc => _t(
+        'Accepter et effectuer les livraisons',
+        'Accept and complete deliveries',
+      );
+
+  String get notificationCenterTitle => notificationCenter;
+
+  String get inboxCategoryAlerts => _t('Alertes stock', 'Stock alerts');
+  String get inboxCategoryMovements => _t('Mouvements', 'Movements');
+  String get inboxCategorySystem => _t('Système', 'System');
+  String get inboxCategoryRedistribution => _t('Redistribution', 'Redistribution');
+  String get notificationLoadError => _t(
+        'Impossible de charger le centre de notifications',
+        'Unable to load notification center',
+      );
+  String productLabelValue(String name) => _t('Produit : $name', 'Product: $name');
+  String warehouseLabelValue(String name) => _t('Entrepôt : $name', 'Warehouse: $name');
+  String syncLabel(int count) => _t('Sync ($count)', 'Sync ($count)');
+
+  // Notification center
+  String get markAllRead => _t('Tout marquer comme lu', 'Mark all as read');
+  String get filterUnread => _t('Non lues', 'Unread');
+  String get filterAll => _t('Toutes', 'All');
+  String get offlineBanner => _t(
+        'Mode hors ligne — les actions seront synchronisées automatiquement',
+        'Offline mode — actions will sync automatically',
+      );
+  String get noNotifications => _t('Aucune notification', 'No notifications');
+  String get loadingNotifications => _t('Chargement...', 'Loading...');
+  String get syncPending => _t('Sync', 'Sync');
+  String get priorityCritical => _t('Critique', 'Critical');
+  String get priorityHigh => _t('Haute', 'High');
+  String get priorityLow => _t('Basse', 'Low');
+  String get priorityNew => _t('Nouveau', 'New');
+  String get productLabel => _t('Produit', 'Product');
+  String get warehouseLabel => _t('Entrepôt', 'Warehouse');
+
+  String alertTypeLabel(String type) {
+    switch (type) {
+      case 'LOW_STOCK':
+        return _t('Stock faible', 'Low stock');
+      case 'OUT_OF_STOCK':
+        return _t('Rupture de stock', 'Out of stock');
+      case 'STOCK_MOVEMENT':
+        return _t('Mouvement de stock', 'Stock movement');
+      case 'TRANSPORT':
+        return _t('Transport', 'Transport');
+      default:
+        return type;
+    }
+  }
 }
 
 class _AppLocalizationsDelegate

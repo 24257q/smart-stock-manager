@@ -8,6 +8,7 @@ import '../../providers/auth_provider.dart';
 import '../../services/product_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
+import '../../core/theme/responsive.dart';
 import '../../widgets/empty_view.dart';
 import '../../widgets/error_view.dart';
 import '../../widgets/list_item_card.dart';
@@ -104,7 +105,7 @@ class _ProductListScreenState extends State<ProductListScreen> {
                   : RefreshIndicator(
                       onRefresh: _loadProducts,
                       child: ListView.separated(
-                        padding: const EdgeInsets.all(AppSpacing.pagePadding),
+                        padding: EdgeInsets.all(Responsive.pagePadding(context)),
                         itemCount: _products.length,
                         separatorBuilder: (_, index) =>
                             const SizedBox(height: AppSpacing.sm),
@@ -124,6 +125,7 @@ class _ProductListScreenState extends State<ProductListScreen> {
                             subtitle: subtitle,
                             leadingIcon: Icons.inventory_2_outlined,
                             leadingColor: AppColors.statBlue,
+                            animationIndex: index,
                             trailing: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [

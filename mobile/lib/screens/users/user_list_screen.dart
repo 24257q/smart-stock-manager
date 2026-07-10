@@ -9,6 +9,7 @@ import '../../providers/auth_provider.dart';
 import '../../services/user_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
+import '../../core/theme/responsive.dart';
 import '../../widgets/empty_view.dart';
 import '../../widgets/error_view.dart';
 import '../../widgets/list_item_card.dart';
@@ -155,41 +156,87 @@ class _UserListScreenState extends State<UserListScreen> {
                   : RefreshIndicator(
                       onRefresh: _loadUsers,
                       child: ListView.separated(
-                        padding: const EdgeInsets.all(AppSpacing.pagePadding),
+                        padding: EdgeInsets.all(Responsive.pagePadding(context)),
                         itemCount: _users.length,
                         separatorBuilder: (_, index) =>
                             const SizedBox(height: AppSpacing.sm),
                         itemBuilder: (context, index) {
                           final user = _users[index];
+                          final compact = Responsive.isPhone(context);
+                          final roleLabel =
+                              AssignableUserRoles.labelForApiValue(user.role);
+
+                          Widget badges({bool wrap = false}) {
+                            final badges = [
+                              StatusBadge(label: roleLabel),
+                              StatusBadge(
+                                label: user.active ? 'Actif' : 'Inactif',
+                                variant: user.active
+                                    ? StatusBadgeVariant.success
+                                    : StatusBadgeVariant.neutral,
+                              ),
+                            ];
+                            if (wrap) {
+                              return Wrap(
+                                spacing: 6,
+                                runSpacing: 6,
+                                children: badges,
+                              );
+                            }
+                            return Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                ConstrainedBox(
+                                  constraints: const BoxConstraints(maxWidth: 160),
+                                  child: badges[0],
+                                ),
+                                const SizedBox(width: 4),
+                                badges[1],
+                              ],
+                            );
+                          }
+
+                          Widget actionsRow() => Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  IconButton(
+                                    icon: const Icon(Icons.edit_outlined, size: 20),
+                                    onPressed: () => _openEdit(user),
+                                  ),
+                                  IconButton(
+                                    icon: const Icon(Icons.delete_outline, size: 20),
+                                    color: AppColors.danger,
+                                    onPressed: () => _confirmDelete(user),
+                                  ),
+                                ],
+                              );
+
                           return ListItemCard(
                             title: user.fullName,
                             subtitle: user.email,
                             leadingIcon: Icons.person_outline,
                             leadingColor: AppColors.primary,
-                            trailing: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                StatusBadge(
-                                  label: AssignableUserRoles.labelForApiValue(user.role),
-                                ),
-                                const SizedBox(width: 4),
-                                StatusBadge(
-                                  label: user.active ? 'Actif' : 'Inactif',
-                                  variant: user.active
-                                      ? StatusBadgeVariant.success
-                                      : StatusBadgeVariant.neutral,
-                                ),
-                                IconButton(
-                                  icon: const Icon(Icons.edit_outlined, size: 20),
-                                  onPressed: () => _openEdit(user),
-                                ),
-                                IconButton(
-                                  icon: const Icon(Icons.delete_outline, size: 20),
-                                  color: AppColors.danger,
-                                  onPressed: () => _confirmDelete(user),
-                                ),
-                              ],
-                            ),
+                            trailing: compact
+                                ? null
+                                : Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      badges(),
+                                      actionsRow(),
+                                    ],
+                                  ),
+                            footer: compact
+                                ? Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      badges(wrap: true),
+                                      Align(
+                                        alignment: Alignment.centerRight,
+                                        child: actionsRow(),
+                                      ),
+                                    ],
+                                  )
+                                : null,
                           );
                         },
                       ),

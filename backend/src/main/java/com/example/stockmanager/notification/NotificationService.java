@@ -1,5 +1,6 @@
 package com.example.stockmanager.notification;
 
+import com.example.stockmanager.alert.AlertRepository;
 import com.example.stockmanager.common.BadRequestException;
 import com.example.stockmanager.common.CurrentUserService;
 import com.example.stockmanager.common.NotFoundException;
@@ -18,16 +19,19 @@ import java.util.List;
 public class NotificationService {
 
     private final NotificationRepository notificationRepository;
+    private final AlertRepository alertRepository;
     private final CurrentUserService currentUserService;
     private final CompanyService companyService;
     private final RealtimeBroadcaster realtimeBroadcaster;
 
     public NotificationService(
             NotificationRepository notificationRepository,
+            AlertRepository alertRepository,
             CurrentUserService currentUserService,
             CompanyService companyService,
             RealtimeBroadcaster realtimeBroadcaster) {
         this.notificationRepository = notificationRepository;
+        this.alertRepository = alertRepository;
         this.currentUserService = currentUserService;
         this.companyService = companyService;
         this.realtimeBroadcaster = realtimeBroadcaster;
@@ -51,20 +55,21 @@ public class NotificationService {
 
     @Transactional
     public NotificationResponse markAsRead(Long id) {
-        currentUserService.assertCanModify();
         Notification notification = getAccessibleNotification(id);
         notification.setRead(true);
-        NotificationResponse response = NotificationMapper.toResponse(notificationRepository.save(notification));
-        return response;
+        Notification saved = notificationRepository.save(notification);
+        syncLinkedAlertRead(saved);
+        return NotificationMapper.toResponse(saved);
     }
 
     @Transactional
     public NotificationResponse dismiss(Long id) {
-        currentUserService.assertCanModify();
         Notification notification = getAccessibleNotification(id);
         notification.setDismissed(true);
         notification.setRead(true);
-        return NotificationMapper.toResponse(notificationRepository.save(notification));
+        Notification saved = notificationRepository.save(notification);
+        syncLinkedAlertDismissed(saved);
+        return NotificationMapper.toResponse(saved);
     }
 
     @Transactional
@@ -97,12 +102,21 @@ public class NotificationService {
             String entityType,
             Long entityId) {
         if (entityType != null && entityId != null) {
-            LocalDateTime since = LocalDateTime.now().minusMinutes(10);
-            var existing = notificationRepository
-                    .findTopByCompanyIdAndEntityTypeAndEntityIdAndDismissedFalseAndCreatedAtAfterOrderByCreatedAtDesc(
-                            companyId, entityType, entityId, since);
-            if (existing.isPresent()) {
-                return NotificationMapper.toResponse(existing.get());
+            if (type == NotificationType.LOW_STOCK || type == NotificationType.OUT_OF_STOCK) {
+                var existing = notificationRepository
+                        .findTopByCompanyIdAndTypeAndEntityTypeAndEntityIdAndDismissedFalseOrderByCreatedAtDesc(
+                                companyId, type, entityType, entityId);
+                if (existing.isPresent()) {
+                    return NotificationMapper.toResponse(existing.get());
+                }
+            } else if (type != NotificationType.TRANSPORT) {
+                LocalDateTime since = LocalDateTime.now().minusMinutes(10);
+                var existing = notificationRepository
+                        .findTopByCompanyIdAndEntityTypeAndEntityIdAndDismissedFalseAndCreatedAtAfterOrderByCreatedAtDesc(
+                                companyId, entityType, entityId, since);
+                if (existing.isPresent()) {
+                    return NotificationMapper.toResponse(existing.get());
+                }
             }
         }
 
@@ -120,6 +134,11 @@ public class NotificationService {
 
         Notification saved = notificationRepository.save(notification);
         NotificationResponse response = NotificationMapper.toResponse(saved);
+        if (type == NotificationType.LOW_STOCK || type == NotificationType.OUT_OF_STOCK) {
+            org.slf4j.LoggerFactory.getLogger(NotificationService.class)
+                    .info("{} notification saved (id={}, companyId={}, entityId={})",
+                            type, saved.getId(), companyId, entityId);
+        }
         realtimeBroadcaster.broadcast(companyId, RealtimeEventTypes.NOTIFICATION, response);
         return response;
     }
@@ -132,6 +151,31 @@ public class NotificationService {
         Long companyId = currentUserService.requireCompanyId();
         return notificationRepository.findByIdAndCompanyId(id, companyId)
                 .orElseThrow(() -> new NotFoundException("Notification not found"));
+    }
+
+    private void syncLinkedAlertRead(Notification notification) {
+        if (!"Alert".equals(notification.getEntityType()) || notification.getEntityId() == null) {
+            return;
+        }
+        alertRepository
+                .findByIdAndCompanyId(notification.getEntityId(), notification.getCompany().getId())
+                .ifPresent(alert -> {
+                    alert.setRead(true);
+                    alertRepository.save(alert);
+                });
+    }
+
+    private void syncLinkedAlertDismissed(Notification notification) {
+        if (!"Alert".equals(notification.getEntityType()) || notification.getEntityId() == null) {
+            return;
+        }
+        alertRepository
+                .findByIdAndCompanyId(notification.getEntityId(), notification.getCompany().getId())
+                .ifPresent(alert -> {
+                    alert.setDismissed(true);
+                    alert.setRead(true);
+                    alertRepository.save(alert);
+                });
     }
 
     private Long resolveReadCompanyId(Long requestedCompanyId) {

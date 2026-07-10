@@ -6,6 +6,7 @@ import java.util.List;
 public record DashboardKpiResponse(
         int totalProducts,
         int lowStockCount,
+        int outOfStockCount,
         int unreadNotifications,
         int totalWarehouses,
         int totalCategories,

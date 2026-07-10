@@ -41,6 +41,13 @@ public interface StockRepository extends JpaRepository<Stock, Long> {
     List<Stock> findLowStockByCompanyId(@Param("companyId") Long companyId);
 
     @Query("""
+            SELECT COUNT(s) FROM Stock s
+            WHERE s.company.id = :companyId
+            AND s.quantity = 0
+            """)
+    long countOutOfStockByCompanyId(@Param("companyId") Long companyId);
+
+    @Query("""
             SELECT COALESCE(SUM(s.quantity), 0)
             FROM Stock s
             WHERE s.product.id = :productId

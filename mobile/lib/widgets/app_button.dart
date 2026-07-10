@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../core/theme/app_colors.dart';
-import '../core/theme/app_spacing.dart';
+import '../core/theme/app_motion.dart';
 
-enum AppButtonVariant { primary, outlined, danger }
+enum AppButtonVariant { primary, outlined, danger, tonal }
 
-class AppButton extends StatelessWidget {
+class AppButton extends StatefulWidget {
   final String label;
   final VoidCallback? onPressed;
   final bool isLoading;
@@ -24,64 +24,94 @@ class AppButton extends StatelessWidget {
   });
 
   @override
+  State<AppButton> createState() => _AppButtonState();
+}
+
+class _AppButtonState extends State<AppButton> {
+  bool _pressed = false;
+
+  @override
   Widget build(BuildContext context) {
-    final child = isLoading
-        ? const SizedBox(
-            height: 22,
-            width: 22,
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-              color: Colors.white,
-            ),
-          )
-        : Row(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              if (icon != null) ...[
-                Icon(icon, size: 18),
-                const SizedBox(width: 8),
+    final theme = Theme.of(context);
+    final loadingColor = widget.variant == AppButtonVariant.outlined
+        ? theme.colorScheme.primary
+        : Colors.white;
+
+    final child = AnimatedSwitcher(
+      duration: AppMotion.fast,
+      child: widget.isLoading
+          ? SizedBox(
+              key: const ValueKey('loading'),
+              height: 22,
+              width: 22,
+              child: CircularProgressIndicator(
+                strokeWidth: 2.5,
+                color: loadingColor,
+              ),
+            )
+          : Row(
+              key: const ValueKey('label'),
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (widget.icon != null) ...[
+                  Icon(widget.icon, size: 18),
+                  const SizedBox(width: 8),
+                ],
+                Text(widget.label),
               ],
-              Text(label),
-            ],
-          );
+            ),
+    );
 
     final Widget button;
-    switch (variant) {
+    switch (widget.variant) {
       case AppButtonVariant.outlined:
         button = OutlinedButton(
-          onPressed: isLoading ? null : onPressed,
+          onPressed: widget.isLoading ? null : widget.onPressed,
           child: child,
         );
       case AppButtonVariant.danger:
         button = FilledButton(
-          onPressed: isLoading ? null : onPressed,
+          onPressed: widget.isLoading ? null : widget.onPressed,
           style: FilledButton.styleFrom(
             backgroundColor: AppColors.danger,
             foregroundColor: Colors.white,
-            minimumSize: const Size(0, 48),
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(AppSpacing.buttonRadius),
-            ),
           ),
+          child: child,
+        );
+      case AppButtonVariant.tonal:
+        button = FilledButton.tonal(
+          onPressed: widget.isLoading ? null : widget.onPressed,
           child: child,
         );
       case AppButtonVariant.primary:
         button = FilledButton(
-          onPressed: isLoading ? null : onPressed,
+          onPressed: widget.isLoading ? null : widget.onPressed,
           child: child,
         );
     }
 
-    if (expanded) {
-      return SizedBox(width: double.infinity, child: button);
+    final animated = AnimatedScale(
+      scale: _pressed ? 0.96 : 1,
+      duration: AppMotion.fast,
+      curve: AppMotion.standard,
+      child: Listener(
+        onPointerDown: widget.onPressed != null && !widget.isLoading
+            ? (_) => setState(() => _pressed = true)
+            : null,
+        onPointerUp: (_) => setState(() => _pressed = false),
+        onPointerCancel: (_) => setState(() => _pressed = false),
+        child: button,
+      ),
+    );
+
+    if (widget.expanded) {
+      return SizedBox(width: double.infinity, child: animated);
     }
-    return button;
+    return animated;
   }
 }
 
-/// Destructive action button shorthand.
 class DangerButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;

@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/network/api_exception.dart';
+import '../../core/l10n/app_localizations.dart';
+import '../../core/theme/responsive.dart';
 import '../../models/inbox_model.dart';
-import '../../providers/auth_provider.dart';
 import '../../providers/notification_provider.dart';
-import '../../widgets/app_button.dart';
+import '../../widgets/animated_fade_slide.dart';
 import '../../widgets/empty_view.dart';
 import '../../widgets/error_view.dart';
 import '../../widgets/loading_view.dart';
@@ -30,29 +30,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   void initState() {
     super.initState();
     _categoryFilter = widget.initialCategory;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<NotificationProvider>().refresh();
-      context.read<NotificationProvider>().ensureRealtimeConnected();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final provider = context.read<NotificationProvider>();
+      await provider.refresh();
+      provider.ensureRealtimeConnected();
     });
-  }
-
-  Future<void> _markAsRead(InboxItemModel item) async {
-    if (item.read) return;
-    try {
-      await context.read<NotificationProvider>().markAsRead(item);
-    } on ApiException catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
-    }
-  }
-
-  Future<void> _dismiss(InboxItemModel item) async {
-    try {
-      await context.read<NotificationProvider>().dismiss(item);
-    } on ApiException catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
-    }
   }
 
   List<InboxItemModel> _filteredItems(NotificationProvider provider) {
@@ -67,13 +49,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final provider = context.watch<NotificationProvider>();
-    final canMarkRead = !context.watch<AuthProvider>().isReadOnly;
     final items = _filteredItems(provider);
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Centre de notifications'),
+        title: Text(l10n.notificationCenter),
         actions: [
           if (provider.isRealtimeConnected)
             const Padding(
@@ -84,12 +66,19 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             TextButton.icon(
               onPressed: () => provider.syncPending(),
               icon: const Icon(Icons.sync, size: 18),
-              label: Text('Sync (${provider.pendingSyncCount})'),
+              label: Text(l10n.syncLabel(provider.pendingSyncCount)),
             ),
+          IconButton(
+            icon: const Icon(Icons.done_all),
+            tooltip: l10n.markAllRead,
+            onPressed: provider.unreadCount > 0
+                ? () => provider.markAllVisibleAsRead()
+                : null,
+          ),
           IconButton(
             icon: Icon(_onlyUnread ? Icons.mark_email_read : Icons.filter_list),
             onPressed: () => setState(() => _onlyUnread = !_onlyUnread),
-            tooltip: _onlyUnread ? 'Toutes' : 'Non lues',
+            tooltip: _onlyUnread ? l10n.filterAll : l10n.filterUnread,
           ),
         ],
       ),
@@ -97,10 +86,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         children: [
           if (!provider.isOnline)
             MaterialBanner(
-              content: const Text('Mode hors ligne — les actions seront synchronisées automatiquement'),
+              content: Text(l10n.offlineBanner),
               leading: const Icon(Icons.cloud_off),
               backgroundColor: Colors.orange.shade50,
-              actions: [TextButton(onPressed: () {}, child: const SizedBox.shrink())],
+              actions: [
+                TextButton(onPressed: () {}, child: const SizedBox.shrink()),
+              ],
             ),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
@@ -108,7 +99,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             child: Row(
               children: [
                 FilterChip(
-                  label: const Text('Toutes'),
+                  label: Text(l10n.filterAll),
                   selected: _categoryFilter == null,
                   onSelected: (_) => setState(() => _categoryFilter = null),
                 ),
@@ -117,9 +108,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   return Padding(
                     padding: const EdgeInsets.only(right: 8),
                     child: FilterChip(
-                      label: Text(category.label),
+                      label: Text(category.localizedLabel(l10n)),
                       selected: _categoryFilter == category,
-                      onSelected: (_) => setState(() => _categoryFilter = category),
+                      onSelected: (_) =>
+                          setState(() => _categoryFilter = category),
                     ),
                   );
                 }),
@@ -128,91 +120,118 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           ),
           Expanded(
             child: provider.isLoading
-                ? const LoadingView(message: 'Chargement...')
+                ? LoadingView(message: l10n.loadingNotifications)
                 : provider.errorMessage != null
-                    ? ErrorView(message: provider.errorMessage!, onRetry: provider.refresh)
+                    ? ErrorView(
+                        message: provider.errorMessage!,
+                        onRetry: provider.refresh,
+                      )
                     : items.isEmpty
-                        ? const EmptyView(message: 'Aucune notification')
+                        ? EmptyView(message: l10n.noNotifications)
                         : RefreshIndicator(
                             onRefresh: provider.refresh,
                             child: ListView.separated(
-                              padding: const EdgeInsets.all(16),
+                              padding: EdgeInsets.all(
+                                  Responsive.pagePadding(context)),
                               itemCount: items.length,
-                              separatorBuilder: (context, index) => const SizedBox(height: 8),
+                              separatorBuilder: (context, index) =>
+                                  const SizedBox(height: 8),
                               itemBuilder: (context, index) {
                                 final item = items[index];
-                                return Card(
-                                  color: item.read
-                                      ? null
-                                      : Theme.of(context)
-                                          .colorScheme
-                                          .primaryContainer
-                                          .withAlpha(51),
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(16),
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Row(
-                                          children: [
-                                            Icon(
-                                              _iconForCategory(item.category),
-                                              color: item.read
-                                                  ? Colors.grey
-                                                  : Theme.of(context).colorScheme.primary,
-                                            ),
-                                            const SizedBox(width: 8),
-                                            Expanded(
-                                              child: Text(
-                                                item.title,
-                                                style: TextStyle(
-                                                  fontWeight:
-                                                      item.read ? FontWeight.normal : FontWeight.bold,
-                                                ),
-                                              ),
-                                            ),
-                                            _priorityBadge(item),
-                                          ],
-                                        ),
-                                        const SizedBox(height: 8),
-                                        Text(item.message),
-                                        if (item.productName != null) ...[
-                                          const SizedBox(height: 6),
-                                          Text('Produit : ${item.productName}'),
-                                        ],
-                                        if (item.warehouseName != null) ...[
-                                          const SizedBox(height: 2),
-                                          Text('Entrepôt : ${item.warehouseName}'),
-                                        ],
-                                        if (item.createdAt != null) ...[
-                                          const SizedBox(height: 6),
-                                          Text(
-                                            _dateFormat.format(item.createdAt!),
-                                            style: Theme.of(context).textTheme.bodySmall,
-                                          ),
-                                        ],
-                                        if (!item.read && canMarkRead) ...[
-                                          const SizedBox(height: 12),
-                                          Row(
-                                            mainAxisAlignment: MainAxisAlignment.end,
+                                return AnimatedFadeSlide(
+                                  index: index,
+                                  child: Dismissible(
+                                    key: ValueKey(
+                                        '${item.sourceType}-${item.sourceId}'),
+                                    direction: DismissDirection.endToStart,
+                                    onDismissed: (_) =>
+                                        provider.dismiss(item),
+                                    background: Container(
+                                      alignment: Alignment.centerRight,
+                                      padding: const EdgeInsets.only(right: 20),
+                                      decoration: BoxDecoration(
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .errorContainer,
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                      child: Icon(
+                                        Icons.delete_outline,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .onErrorContainer,
+                                      ),
+                                    ),
+                                    child: Card(
+                                      color: item.read
+                                          ? null
+                                          : Theme.of(context)
+                                              .colorScheme
+                                              .primaryContainer
+                                              .withAlpha(51),
+                                      child: InkWell(
+                                        borderRadius: BorderRadius.circular(12),
+                                        onTap: item.read
+                                            ? null
+                                            : () => provider.markAsRead(item),
+                                        child: Padding(
+                                          padding: const EdgeInsets.all(16),
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
                                             children: [
-                                              AppButton(
-                                                label: 'Marquer comme lue',
-                                                icon: Icons.check_rounded,
-                                                variant: AppButtonVariant.outlined,
-                                                onPressed: () => _markAsRead(item),
+                                              Row(
+                                                children: [
+                                                  Icon(
+                                                    _iconForCategory(
+                                                        item.category),
+                                                    color: item.read
+                                                        ? Colors.grey
+                                                        : Theme.of(context)
+                                                            .colorScheme
+                                                            .primary,
+                                                  ),
+                                                  const SizedBox(width: 8),
+                                                  Expanded(
+                                                    child: Text(
+                                                      item.title,
+                                                      style: TextStyle(
+                                                        fontWeight: item.read
+                                                            ? FontWeight.normal
+                                                            : FontWeight.bold,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  _priorityBadge(item, l10n),
+                                                ],
                                               ),
-                                              const SizedBox(width: 8),
-                                              AppButton(
-                                                label: 'Supprimer',
-                                                icon: Icons.close_rounded,
-                                                variant: AppButtonVariant.danger,
-                                                onPressed: () => _dismiss(item),
-                                              ),
+                                              const SizedBox(height: 8),
+                                              Text(item.message),
+                                              if (item.productName != null) ...[
+                                                const SizedBox(height: 6),
+                                                Text(l10n.productLabelValue(
+                                                    item.productName!)),
+                                              ],
+                                              if (item.warehouseName !=
+                                                  null) ...[
+                                                const SizedBox(height: 2),
+                                                Text(l10n.warehouseLabelValue(
+                                                    item.warehouseName!)),
+                                              ],
+                                              if (item.createdAt != null) ...[
+                                                const SizedBox(height: 6),
+                                                Text(
+                                                  _dateFormat
+                                                      .format(item.createdAt!),
+                                                  style: Theme.of(context)
+                                                      .textTheme
+                                                      .bodySmall,
+                                                ),
+                                              ],
                                             ],
                                           ),
-                                        ],
-                                      ],
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 );
@@ -225,18 +244,26 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     );
   }
 
-  Widget _priorityBadge(InboxItemModel item) {
+  Widget _priorityBadge(InboxItemModel item, AppLocalizations l10n) {
     switch (item.priority) {
       case InboxPriority.critical:
-        return const StatusBadge(label: 'Critique', variant: StatusBadgeVariant.danger);
+        return StatusBadge(
+            label: l10n.priorityCritical,
+            variant: StatusBadgeVariant.danger);
       case InboxPriority.high:
-        return const StatusBadge(label: 'Haute', variant: StatusBadgeVariant.warning);
+        return StatusBadge(
+            label: l10n.priorityHigh,
+            variant: StatusBadgeVariant.warning);
       case InboxPriority.low:
-        return const StatusBadge(label: 'Basse', variant: StatusBadgeVariant.neutral);
+        return StatusBadge(
+            label: l10n.priorityLow,
+            variant: StatusBadgeVariant.neutral);
       case InboxPriority.normal:
         return item.read
             ? const SizedBox.shrink()
-            : const StatusBadge(label: 'Nouveau', variant: StatusBadgeVariant.warning);
+            : StatusBadge(
+                label: l10n.priorityNew,
+                variant: StatusBadgeVariant.warning);
     }
   }
 

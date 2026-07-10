@@ -8,6 +8,7 @@ import '../../providers/auth_provider.dart';
 import '../../services/warehouse_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
+import '../../core/theme/responsive.dart';
 import '../../widgets/empty_view.dart';
 import '../../widgets/error_view.dart';
 import '../../widgets/list_item_card.dart';
@@ -137,7 +138,7 @@ class _WarehouseListScreenState extends State<WarehouseListScreen> {
                   : RefreshIndicator(
                       onRefresh: _loadWarehouses,
                       child: ListView.separated(
-                        padding: const EdgeInsets.all(AppSpacing.pagePadding),
+                        padding: EdgeInsets.all(Responsive.pagePadding(context)),
                         itemCount: _warehouses.length,
                         separatorBuilder: (_, index) =>
                             const SizedBox(height: AppSpacing.sm),
@@ -165,15 +166,10 @@ class _WarehouseListScreenState extends State<WarehouseListScreen> {
                                   ),
                               ],
                             ),
-                            onTap: canManage
-                                ? () async {
-                                    final updated = await context.push<bool>(
-                                        '/warehouses/${warehouse.id}/edit');
-                                    if (updated == true) {
-                                      _loadWarehouses();
-                                    }
-                                  }
-                                : null,
+                            onTap: () async {
+                              await context.push('/warehouses/${warehouse.id}');
+                              _loadWarehouses();
+                            },
                           );
                         },
                       ),

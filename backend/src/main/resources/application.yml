@@ -23,6 +23,32 @@ spring:
     locations: classpath:db/migration
     baseline-on-migrate: true
 
+  mail:
+    # DEV Gmail credentials — move to environment variables before production.
+    # Override with MAIL_USERNAME / MAIL_PASSWORD / MAIL_FROM in backend/.env or OS env.
+    host: ${MAIL_HOST:smtp.gmail.com}
+    port: ${MAIL_PORT:465}
+    username: ${MAIL_USERNAME:smartstock064@gmail.com}
+    password: ${MAIL_PASSWORD:xzmckhtmraloszmr}
+    properties:
+      mail:
+        smtp:
+          auth: ${MAIL_SMTP_AUTH:true}
+          starttls:
+            enable: ${MAIL_SMTP_STARTTLS:false}
+            required: ${MAIL_SMTP_STARTTLS:false}
+          ssl:
+            enable: ${MAIL_SMTP_SSL:true}
+            trust: ${MAIL_SMTP_SSL_TRUST:smtp.gmail.com}
+            protocols: TLSv1.2
+          socketFactory:
+            class: javax.net.ssl.SSLSocketFactory
+            port: 465
+            fallback: false
+          connectiontimeout: 10000
+          timeout: 10000
+          writetimeout: 10000
+
 server:
   port: ${SERVER_PORT:8080}
 
@@ -33,6 +59,15 @@ app:
 
   cors:
     allowed-origins: ${CORS_ORIGINS:http://localhost:*,http://127.0.0.1:*}
+
+  google:
+    maps:
+      api-key: ${GOOGLE_MAPS_API_KEY:AIzaSyCTWkuiXfzIp-O_AZqnC3b0UhytEgtB8kk}
+      cache-ttl-seconds: ${GOOGLE_MAPS_ROUTE_CACHE_TTL_SECONDS:900}
+
+  mail:
+    enabled: ${MAIL_ENABLED:true}
+    from: ${MAIL_FROM:smartstock064@gmail.com}
 
 springdoc:
   api-docs:

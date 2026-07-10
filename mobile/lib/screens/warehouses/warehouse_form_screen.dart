@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
 
 import '../../core/network/api_exception.dart';
 import '../../services/warehouse_service.dart';
@@ -6,6 +7,7 @@ import '../../widgets/app_button.dart';
 import '../../widgets/app_text_field.dart';
 import '../../widgets/loading_view.dart';
 import '../../widgets/error_view.dart';
+import '../../widgets/warehouse_map.dart';
 
 class WarehouseFormScreen extends StatefulWidget {
   final int? warehouseId;
@@ -21,7 +23,6 @@ class _WarehouseFormScreenState extends State<WarehouseFormScreen> {
 
   final _nameController = TextEditingController();
   final _locationController = TextEditingController();
-  final _descriptionController = TextEditingController();
   bool _active = true;
 
   bool _isLoading = false;
@@ -31,6 +32,11 @@ class _WarehouseFormScreenState extends State<WarehouseFormScreen> {
   String? _saveError;
 
   String? _nameError;
+
+  int _step = 0;
+  double? _latitude;
+  double? _longitude;
+  bool _skipMap = false;
 
   @override
   void initState() {
@@ -44,7 +50,6 @@ class _WarehouseFormScreenState extends State<WarehouseFormScreen> {
   void dispose() {
     _nameController.dispose();
     _locationController.dispose();
-    _descriptionController.dispose();
     super.dispose();
   }
 
@@ -59,8 +64,9 @@ class _WarehouseFormScreenState extends State<WarehouseFormScreen> {
       setState(() {
         _nameController.text = warehouse.name;
         _locationController.text = warehouse.location ?? '';
-        _descriptionController.text = warehouse.description ?? '';
         _active = warehouse.active;
+        _latitude = warehouse.latitude;
+        _longitude = warehouse.longitude;
         _isLoading = false;
       });
     } on ApiException catch (e) {
@@ -80,32 +86,46 @@ class _WarehouseFormScreenState extends State<WarehouseFormScreen> {
     setState(() {
       _nameError = _nameController.text.trim().isEmpty ? 'Le nom est requis' : null;
     });
-
     return _nameError == null;
   }
 
-  Future<void> _submitForm() async {
+  void _goToMapStep() {
     if (!_validateForm()) return;
+    setState(() {
+      _step = 1;
+      _saveError = null;
+    });
+  }
 
+  Future<void> _submitForm() async {
     setState(() {
       _isSaving = true;
       _saveError = null;
     });
 
+    final lat = _skipMap ? null : _latitude;
+    final lng = _skipMap ? null : _longitude;
+
     try {
       if (widget.warehouseId == null) {
         await _warehouseService.createWarehouse(
           name: _nameController.text.trim(),
-          location: _locationController.text.trim().isEmpty ? null : _locationController.text.trim(),
-          description: _descriptionController.text.trim().isEmpty ? null : _descriptionController.text.trim(),
+          location: _locationController.text.trim().isEmpty
+              ? null
+              : _locationController.text.trim(),
+          latitude: lat,
+          longitude: lng,
           active: _active,
         );
       } else {
         await _warehouseService.updateWarehouse(
           id: widget.warehouseId!,
           name: _nameController.text.trim(),
-          location: _locationController.text.trim().isEmpty ? null : _locationController.text.trim(),
-          description: _descriptionController.text.trim().isEmpty ? null : _descriptionController.text.trim(),
+          location: _locationController.text.trim().isEmpty
+              ? null
+              : _locationController.text.trim(),
+          latitude: lat,
+          longitude: lng,
           active: _active,
         );
       }
@@ -128,7 +148,7 @@ class _WarehouseFormScreenState extends State<WarehouseFormScreen> {
         _saveError = e.message;
         _isSaving = false;
       });
-    } catch (e) {
+    } catch (_) {
       setState(() {
         _saveError = 'Une erreur inattendue est survenue';
         _isSaving = false;
@@ -170,13 +190,105 @@ class _WarehouseFormScreenState extends State<WarehouseFormScreen> {
           _saveError = e.message;
           _isSaving = false;
         });
-      } catch (e) {
+      } catch (_) {
         setState(() {
           _saveError = 'Une erreur est survenue lors de la suppression';
           _isSaving = false;
         });
       }
     }
+  }
+
+  Widget _buildInfoStep() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AppTextField(
+          controller: _nameController,
+          label: 'Nom *',
+          errorText: _nameError,
+        ),
+        const SizedBox(height: 16),
+        AppTextField(
+          controller: _locationController,
+          label: 'Emplacement (adresse)',
+        ),
+        const SizedBox(height: 16),
+        SwitchListTile(
+          title: const Text('Actif'),
+          value: _active,
+          onChanged: _isSaving
+              ? null
+              : (value) {
+                  setState(() => _active = value);
+                },
+        ),
+        const SizedBox(height: 24),
+        AppButton(
+          label: 'Continuer — choisir sur la carte',
+          icon: Icons.map_outlined,
+          onPressed: _goToMapStep,
+          expanded: true,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildMapStep() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'Emplacement GPS',
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+        const SizedBox(height: 8),
+        const Text(
+          'Recherchez une adresse ou placez le marqueur sur la carte. '
+          'Les entrepôts existants sans coordonnées restent valides.',
+        ),
+        const SizedBox(height: 16),
+        WarehouseMapPicker(
+          initialLatitude: _latitude,
+          initialLongitude: _longitude,
+          onLocationChanged: (LatLng pos) {
+            _latitude = pos.latitude;
+            _longitude = pos.longitude;
+            _skipMap = false;
+          },
+        ),
+        const SizedBox(height: 12),
+        SwitchListTile(
+          title: const Text('Enregistrer sans coordonnées GPS'),
+          subtitle: const Text('Conserver uniquement l\'adresse textuelle'),
+          value: _skipMap,
+          onChanged: (value) => setState(() => _skipMap = value),
+        ),
+        const SizedBox(height: 16),
+        Row(
+          children: [
+            Expanded(
+              child: AppButton(
+                label: 'Retour',
+                variant: AppButtonVariant.outlined,
+                onPressed: _isSaving ? null : () => setState(() => _step = 0),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              flex: 2,
+              child: AppButton(
+                label: widget.warehouseId == null
+                    ? 'Créer l\'entrepôt'
+                    : 'Enregistrer',
+                isLoading: _isSaving,
+                onPressed: _submitForm,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
   }
 
   @override
@@ -189,7 +301,7 @@ class _WarehouseFormScreenState extends State<WarehouseFormScreen> {
                 IconButton(
                   icon: const Icon(Icons.delete_outline, color: Colors.red),
                   onPressed: _confirmDelete,
-                )
+                ),
               ]
             : null,
       ),
@@ -218,40 +330,7 @@ class _WarehouseFormScreenState extends State<WarehouseFormScreen> {
                         ),
                         const SizedBox(height: 16),
                       ],
-                      AppTextField(
-                        controller: _nameController,
-                        label: 'Nom *',
-                        errorText: _nameError,
-                      ),
-                      const SizedBox(height: 16),
-                      AppTextField(
-                        controller: _locationController,
-                        label: 'Emplacement',
-                      ),
-                      const SizedBox(height: 16),
-                      AppTextField(
-                        controller: _descriptionController,
-                        label: 'Description',
-                      ),
-                      const SizedBox(height: 16),
-                      SwitchListTile(
-                        title: const Text('Actif'),
-                        value: _active,
-                        onChanged: _isSaving
-                            ? null
-                            : (value) {
-                                setState(() {
-                                  _active = value;
-                                });
-                              },
-                      ),
-                      const SizedBox(height: 24),
-                      AppButton(
-                        label: widget.warehouseId == null ? 'Créer l\'entrepôt' : 'Enregistrer les modifications',
-                        isLoading: _isSaving,
-                        onPressed: _submitForm,
-                        expanded: true,
-                      ),
+                      if (_step == 0) _buildInfoStep() else _buildMapStep(),
                     ],
                   ),
                 ),

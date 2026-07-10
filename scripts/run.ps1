@@ -5,7 +5,7 @@ param(
     [ValidateSet("all", "db", "backend", "flutter", "check")]
     [string]$Target = "all",
     [ValidateSet("chrome", "windows")]
-    [string]$Device = "chrome"
+    [string]$Device = "windows"
 )
 
 $ErrorActionPreference = "Stop"
@@ -93,6 +93,19 @@ function Start-Database {
     }
 }
 
+function Import-DotEnvFile($EnvPath) {
+    if (-not (Test-Path $EnvPath)) { return }
+    Get-Content $EnvPath | ForEach-Object {
+        $line = $_.Trim()
+        if ($line -eq "" -or $line.StartsWith("#")) { return }
+        $eq = $line.IndexOf("=")
+        if ($eq -lt 1) { return }
+        $name = $line.Substring(0, $eq).Trim()
+        $value = $line.Substring($eq + 1).Trim()
+        [Environment]::SetEnvironmentVariable($name, $value, "Process")
+    }
+}
+
 function Start-Backend {
     Write-Step "Starting backend (http://localhost:8080)"
     $mvn = Resolve-MvnPath
@@ -106,7 +119,33 @@ function Start-Backend {
         return
     }
 
-    $backendCmd = "Set-Location '$Root\backend'; Write-Host 'Backend -> http://localhost:8080' -ForegroundColor Cyan; & '$mvn' spring-boot:run"
+    $envFile = Join-Path $Root "backend\.env"
+    $envLoadSnippet = ""
+    if (Test-Path $envFile) {
+        Write-Ok "Loading mail config from backend\.env"
+        $envLoadSnippet = @"
+Import-DotEnvFile '$envFile'
+function Import-DotEnvFile(`$EnvPath) {
+    if (-not (Test-Path `$EnvPath)) { return }
+    Get-Content `$EnvPath | ForEach-Object {
+        `$line = `$_.Trim()
+        if (`$line -eq '' -or `$line.StartsWith('#')) { return }
+        `$eq = `$line.IndexOf('=')
+        if (`$eq -lt 1) { return }
+        `$name = `$line.Substring(0, `$eq).Trim()
+        `$value = `$line.Substring(`$eq + 1).Trim()
+        [Environment]::SetEnvironmentVariable(`$name, `$value, 'Process')
+    }
+}
+"@
+    }
+
+    $backendCmd = @"
+$envLoadSnippet
+Set-Location '$Root\backend'
+Write-Host 'Backend -> http://localhost:8080' -ForegroundColor Cyan
+& '$mvn' spring-boot:run
+"@
     Start-Process powershell -ArgumentList @("-NoExit", "-Command", $backendCmd)
     Write-Ok "Backend starting in new window - wait for Started StockManagerApplication"
 }
@@ -129,7 +168,17 @@ function Start-FlutterApp {
     try {
         flutter pub get
         if ($LASTEXITCODE -ne 0) { throw "flutter pub get failed" }
-        flutter run -d $Device
+
+        $flutterArgs = @("run", "-d", $Device, "--no-web-resources-cdn")
+        if ($Device -eq "chrome") {
+            $flutterArgs += @("--wasm", "--no-wasm-dry-run")
+        }
+        $secretsFile = Join-Path (Get-Location) "maps_secrets.json"
+        if (Test-Path $secretsFile) {
+            $flutterArgs += @("--dart-define-from-file=maps_secrets.json")
+        }
+
+        flutter @flutterArgs
     } finally {
         Pop-Location
     }

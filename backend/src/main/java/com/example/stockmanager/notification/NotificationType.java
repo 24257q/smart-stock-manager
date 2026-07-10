@@ -5,5 +5,6 @@ public enum NotificationType {
     OUT_OF_STOCK,
     STOCK_MOVEMENT,
     SYSTEM,
-    REDISTRIBUTION
+    REDISTRIBUTION,
+    TRANSPORT
 }

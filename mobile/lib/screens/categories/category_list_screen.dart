@@ -8,6 +8,7 @@ import '../../providers/auth_provider.dart';
 import '../../services/category_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
+import '../../core/theme/responsive.dart';
 import '../../widgets/empty_view.dart';
 import '../../widgets/error_view.dart';
 import '../../widgets/list_item_card.dart';
@@ -138,7 +139,7 @@ class _CategoryListScreenState extends State<CategoryListScreen> {
                   : RefreshIndicator(
                       onRefresh: _loadCategories,
                       child: ListView.separated(
-                        padding: const EdgeInsets.all(AppSpacing.pagePadding),
+                        padding: EdgeInsets.all(Responsive.pagePadding(context)),
                         itemCount: _categories.length,
                         separatorBuilder: (_, index) =>
                             const SizedBox(height: AppSpacing.sm),

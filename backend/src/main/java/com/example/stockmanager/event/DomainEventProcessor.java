@@ -1,10 +1,14 @@
 package com.example.stockmanager.event;
 
+import com.example.stockmanager.alert.Alert;
+import com.example.stockmanager.alert.AlertRepository;
 import com.example.stockmanager.alert.AlertType;
 import com.example.stockmanager.audit.AuditAction;
 import com.example.stockmanager.audit.AuditLogService;
+import com.example.stockmanager.email.StockAlertEmailService;
 import com.example.stockmanager.notification.NotificationService;
 import com.example.stockmanager.notification.NotificationType;
+import com.example.stockmanager.stock.StockRepository;
 import com.example.stockmanager.realtime.RealtimeBroadcaster;
 import com.example.stockmanager.realtime.RealtimeEventTypes;
 import org.slf4j.Logger;
@@ -23,21 +27,31 @@ public class DomainEventProcessor {
     private final AuditLogService auditLogService;
     private final NotificationService notificationService;
     private final RealtimeBroadcaster realtimeBroadcaster;
+    private final StockAlertEmailService stockAlertEmailService;
+    private final AlertRepository alertRepository;
+    private final StockRepository stockRepository;
 
     public DomainEventProcessor(
             AuditLogService auditLogService,
             NotificationService notificationService,
-            RealtimeBroadcaster realtimeBroadcaster) {
+            RealtimeBroadcaster realtimeBroadcaster,
+            StockAlertEmailService stockAlertEmailService,
+            AlertRepository alertRepository,
+            StockRepository stockRepository) {
         this.auditLogService = auditLogService;
         this.notificationService = notificationService;
         this.realtimeBroadcaster = realtimeBroadcaster;
+        this.stockAlertEmailService = stockAlertEmailService;
+        this.alertRepository = alertRepository;
+        this.stockRepository = stockRepository;
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void handleStockMovementCompleted(StockMovementCompletedEvent event) {
+        String actionLabel = movementActionLabel(event.auditAction());
         String description = String.format(
-                "%s: %s qty=%d (%d -> %d) at %s",
-                event.auditAction().name(),
+                "%s : %s, quantité %d (%d → %d) — %s",
+                actionLabel,
                 event.productName(),
                 event.quantity(),
                 event.previousQuantity(),
@@ -56,7 +70,7 @@ public class DomainEventProcessor {
         notificationService.create(
                 event.companyId(),
                 NotificationType.STOCK_MOVEMENT,
-                "Stock movement: " + event.auditAction().name(),
+                "Mouvement de stock : " + actionLabel,
                 description,
                 "StockMovement",
                 event.movementId());
@@ -75,30 +89,81 @@ public class DomainEventProcessor {
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void handleAlertCreated(AlertCreatedEvent event) {
+        Alert alert = alertRepository.findByIdWithDetails(event.alertId()).orElse(null);
+        if (alert == null) {
+            log.warn("Alert {} not found for notification creation", event.alertId());
+            return;
+        }
+
         NotificationType notifType = event.type() == AlertType.OUT_OF_STOCK
                 ? NotificationType.OUT_OF_STOCK
                 : NotificationType.LOW_STOCK;
-        String title = event.type() == AlertType.OUT_OF_STOCK ? "Out of stock" : "Low stock alert";
+        String title = event.type() == AlertType.OUT_OF_STOCK ? "Rupture de stock" : "Stock faible";
+        String message = formatStockAlertNotificationMessage(alert);
 
         var notification = notificationService.create(
                 event.companyId(),
                 notifType,
                 title,
-                event.message(),
+                message,
                 "Alert",
+                event.alertId());
+
+        log.info("{} in-app notification created for product {} warehouse {} (alertId={})",
+                notifType,
+                alert.getProduct().getName(),
+                alert.getWarehouse().getName(),
                 event.alertId());
 
         auditLogService.recordForEvent(
                 AuditAction.ALERT_CREATED,
                 "Alert",
                 event.alertId(),
-                event.message(),
+                message,
                 event.companyId(),
                 event.userId(),
                 event.userEmail());
 
         safeBroadcast(event.companyId(), RealtimeEventTypes.ALERT_CREATED, notification);
+        safeBroadcast(event.companyId(), RealtimeEventTypes.NOTIFICATION, notification);
         safeBroadcast(event.companyId(), RealtimeEventTypes.DASHBOARD_REFRESH, Map.of("reason", "alert_created"));
+
+        try {
+            stockAlertEmailService.sendStockAlertEmails(event.alertId());
+        } catch (Exception ex) {
+            log.warn("Failed to send stock alert emails for alert {}: {}", event.alertId(), ex.getMessage());
+        }
+    }
+
+    private String formatStockAlertNotificationMessage(Alert alert) {
+        int quantity = stockRepository
+                .findByProductIdAndWarehouseIdAndCompanyId(
+                        alert.getProduct().getId(),
+                        alert.getWarehouse().getId(),
+                        alert.getCompany().getId())
+                .map(s -> s.getQuantity())
+                .orElse(0);
+        int threshold = alert.getProduct().getMinThreshold();
+        String timestamp = alert.getCreatedAt() != null
+                ? alert.getCreatedAt().toString()
+                : java.time.LocalDateTime.now().toString();
+
+        return """
+                %s
+                Produit: %s
+                Entrepôt: %s
+                Quantité actuelle: %d
+                Seuil minimum: %d
+                Société: %s
+                Date: %s
+                """.formatted(
+                alert.getMessage(),
+                alert.getProduct().getName(),
+                alert.getWarehouse().getName(),
+                quantity,
+                threshold,
+                alert.getCompany().getName(),
+                timestamp).trim();
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
@@ -187,5 +252,15 @@ public class DomainEventProcessor {
         } catch (Exception ex) {
             log.warn("Failed to broadcast {} for company {}: {}", eventType, companyId, ex.getMessage());
         }
+    }
+
+    private static String movementActionLabel(AuditAction action) {
+        return switch (action) {
+            case STOCK_IN -> "Entrée";
+            case STOCK_OUT -> "Sortie";
+            case STOCK_TRANSFER -> "Transfert";
+            case STOCK_ADJUSTMENT -> "Ajustement";
+            default -> action.name();
+        };
     }
 }

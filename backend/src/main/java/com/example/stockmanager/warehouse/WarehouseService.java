@@ -119,6 +119,8 @@ public class WarehouseService {
     private void applyRequest(Warehouse warehouse, WarehouseRequest request) {
         warehouse.setName(request.name().trim());
         warehouse.setLocation(request.location());
+        warehouse.setLatitude(request.latitude());
+        warehouse.setLongitude(request.longitude());
         if (request.active() != null) {
             warehouse.setActive(request.active());
         }

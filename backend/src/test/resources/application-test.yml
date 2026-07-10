@@ -1,8 +1,13 @@
 spring:
   jpa:
     show-sql: false
+  mail:
+    host: localhost
+    port: 1025
 
-logging:
+app:
+  mail:
+    enabled: false
   level:
     com.example.stockmanager: WARN
     org.testcontainers: INFO

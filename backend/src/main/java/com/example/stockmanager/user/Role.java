@@ -5,5 +5,6 @@ public enum Role {
     COMPANY_ADMIN,
     STOCK_MANAGER,
     INVENTORY_EMPLOYEE,
+    STOCK_TRANSPORTER,
     AUDITOR
 }

@@ -12,6 +12,7 @@ import '../../widgets/error_view.dart';
 import '../../widgets/form_screen_layout.dart';
 import '../../widgets/info_banner.dart';
 import '../../widgets/loading_view.dart';
+import '../../widgets/product_picker_field.dart';
 
 class StockAdjustmentFormScreen extends StatefulWidget {
   const StockAdjustmentFormScreen({super.key});
@@ -197,27 +198,17 @@ class _StockAdjustmentFormScreenState extends State<StockAdjustmentFormScreen> {
                               InfoBanner.error(message: _saveError!),
                               const SizedBox(height: 16),
                             ],
-                              DropdownButtonFormField<ProductModel>(
-                                initialValue: _selectedProduct,
-                                decoration: InputDecoration(
-                                  labelText: 'Produit *',
-                                  border: const OutlineInputBorder(),
-                                  errorText: _productError,
-                                ),
-                                items: _products.map((product) {
-                                  return DropdownMenuItem<ProductModel>(
-                                    value: product,
-                                    child: Text('${product.name} (${product.reference ?? ''})'),
-                                  );
-                                }).toList(),
-                                onChanged: _isSaving
-                                    ? null
-                                    : (value) {
-                                        setState(() {
-                                          _selectedProduct = value;
-                                          _productError = null;
-                                        });
-                                      },
+                              ProductPickerField(
+                                value: _selectedProduct,
+                                products: _products,
+                                enabled: !_isSaving,
+                                errorText: _productError,
+                                onChanged: (value) {
+                                  setState(() {
+                                    _selectedProduct = value;
+                                    _productError = null;
+                                  });
+                                },
                               ),
                               const SizedBox(height: 16),
                               DropdownButtonFormField<WarehouseModel>(

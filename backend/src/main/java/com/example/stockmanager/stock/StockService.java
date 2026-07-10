@@ -1,8 +1,8 @@
 package com.example.stockmanager.stock;
 
-import com.example.stockmanager.event.AfterCommitEventPublisher;
 import com.example.stockmanager.event.StockLevelCheckRequestedEvent;
 import com.example.stockmanager.event.StockMovementCompletedEvent;
+import org.springframework.context.ApplicationEventPublisher;
 import com.example.stockmanager.audit.AuditAction;
 import com.example.stockmanager.common.BadRequestException;
 import com.example.stockmanager.common.CurrentUserService;
@@ -33,7 +33,7 @@ public class StockService {
     private final WarehouseService warehouseService;
     private final CompanyService companyService;
     private final CurrentUserService currentUserService;
-    private final AfterCommitEventPublisher eventPublisher;
+    private final ApplicationEventPublisher applicationEventPublisher;
 
     public StockService(
             StockRepository stockRepository,
@@ -42,18 +42,19 @@ public class StockService {
             WarehouseService warehouseService,
             CompanyService companyService,
             CurrentUserService currentUserService,
-            AfterCommitEventPublisher eventPublisher) {
+            ApplicationEventPublisher applicationEventPublisher) {
         this.stockRepository = stockRepository;
         this.stockMovementRepository = stockMovementRepository;
         this.productService = productService;
         this.warehouseService = warehouseService;
         this.companyService = companyService;
         this.currentUserService = currentUserService;
-        this.eventPublisher = eventPublisher;
+        this.applicationEventPublisher = applicationEventPublisher;
     }
 
     @Transactional(readOnly = true)
     public List<StockResponse> findAll(Long requestedCompanyId) {
+        currentUserService.assertNotStockTransporter();
         Long companyId = resolveReadCompanyId(requestedCompanyId);
         return stockRepository.findAllByCompanyId(companyId).stream()
                 .map(StockMapper::toResponse)
@@ -62,6 +63,7 @@ public class StockService {
 
     @Transactional(readOnly = true)
     public List<StockResponse> findLowStocks(Long requestedCompanyId) {
+        currentUserService.assertNotStockTransporter();
         Long companyId = resolveReadCompanyId(requestedCompanyId);
         return stockRepository.findLowStockByCompanyId(companyId).stream()
                 .map(StockMapper::toResponse)
@@ -70,6 +72,7 @@ public class StockService {
 
     @Transactional(readOnly = true)
     public List<StockResponse> findByProduct(Long productId) {
+        currentUserService.assertNotStockTransporter();
         Product product = productService.getAccessibleProduct(productId);
         Long companyId = product.getCompany().getId();
         return stockRepository.findAllByProductIdAndCompanyId(productId, companyId).stream()
@@ -79,6 +82,7 @@ public class StockService {
 
     @Transactional(readOnly = true)
     public List<StockResponse> findByWarehouse(Long warehouseId) {
+        currentUserService.assertNotStockTransporter();
         Warehouse warehouse = warehouseService.getAccessibleWarehouse(warehouseId);
         Long companyId = warehouse.getCompany().getId();
         return stockRepository.findAllByWarehouseIdAndCompanyId(warehouseId, companyId).stream()
@@ -88,6 +92,16 @@ public class StockService {
 
     @Transactional
     public StockMovementResponse increaseStock(Long productId, Long warehouseId, Integer quantity, String reason) {
+        return increaseStockForOperation(productId, warehouseId, quantity, reason, null);
+    }
+
+    @Transactional
+    public StockMovementResponse increaseStockForOperation(
+            Long productId,
+            Long warehouseId,
+            Integer quantity,
+            String reason,
+            com.example.stockmanager.operation.StockOperation operation) {
         currentUserService.assertCanModify();
         assertCanPerformMovements();
 
@@ -107,6 +121,9 @@ public class StockService {
         StockMovement movement = createMovement(
                 companyId, product, null, warehouse,
                 MovementType.IN, quantity, previousQuantity, newQuantity, reason);
+        if (operation != null) {
+            movement.setOperation(operation);
+        }
         StockMovement saved = stockMovementRepository.save(movement);
 
         publishStockEvents(saved, AuditAction.STOCK_IN, companyId, productId, warehouseId, product.getName(), warehouse.getName());
@@ -115,9 +132,27 @@ public class StockService {
 
     @Transactional
     public StockMovementResponse decreaseStock(Long productId, Long warehouseId, Integer quantity, String reason) {
+        return decreaseStockForOperation(productId, warehouseId, quantity, reason, null);
+    }
+
+    @Transactional
+    public StockMovementResponse decreaseStockForOperation(
+            Long productId,
+            Long warehouseId,
+            Integer quantity,
+            String reason,
+            com.example.stockmanager.operation.StockOperation operation) {
         currentUserService.assertCanModify();
         assertCanPerformMovements();
+        return doDecreaseStock(productId, warehouseId, quantity, reason, operation);
+    }
 
+    private StockMovementResponse doDecreaseStock(
+            Long productId,
+            Long warehouseId,
+            Integer quantity,
+            String reason,
+            com.example.stockmanager.operation.StockOperation operation) {
         Long companyId = resolveWriteCompanyId(productId, warehouseId);
         Product product = getProductInCompany(productId, companyId);
         Warehouse warehouse = getWarehouseInCompany(warehouseId, companyId);
@@ -138,6 +173,9 @@ public class StockService {
         StockMovement movement = createMovement(
                 companyId, product, warehouse, null,
                 MovementType.OUT, quantity, previousQuantity, newQuantity, reason);
+        if (operation != null) {
+            movement.setOperation(operation);
+        }
         StockMovement saved = stockMovementRepository.save(movement);
 
         publishStockEvents(saved, AuditAction.STOCK_OUT, companyId, productId, warehouseId, product.getName(), warehouse.getName());
@@ -152,8 +190,32 @@ public class StockService {
             Integer quantity,
             String reason) {
         currentUserService.assertCanModify();
-        assertCanPerformMovements();
+        assertCanCreateDirectTransfer();
+        return transferStockForOperation(productId, sourceWarehouseId, destinationWarehouseId, quantity, reason, null);
+    }
 
+    @Transactional
+    public StockMovementResponse transferStockForOperation(
+            Long productId,
+            Long sourceWarehouseId,
+            Long destinationWarehouseId,
+            Integer quantity,
+            String reason,
+            com.example.stockmanager.operation.StockOperation operation) {
+        currentUserService.assertCanModify();
+        if (operation == null) {
+            assertCanCreateDirectTransfer();
+        }
+        return doTransferStock(productId, sourceWarehouseId, destinationWarehouseId, quantity, reason, operation);
+    }
+
+    private StockMovementResponse doTransferStock(
+            Long productId,
+            Long sourceWarehouseId,
+            Long destinationWarehouseId,
+            Integer quantity,
+            String reason,
+            com.example.stockmanager.operation.StockOperation operation) {
         if (sourceWarehouseId.equals(destinationWarehouseId)) {
             throw new BadRequestException("Source and destination warehouses must be different");
         }
@@ -188,12 +250,78 @@ public class StockService {
         StockMovement movement = createMovement(
                 companyId, product, sourceWarehouse, destinationWarehouse,
                 MovementType.TRANSFER, quantity, sourcePrevious, sourceNew, reason);
+        if (operation != null) {
+            movement.setOperation(operation);
+        }
         StockMovement saved = stockMovementRepository.save(movement);
 
         publishStockEvents(saved, AuditAction.STOCK_TRANSFER, companyId, productId, sourceWarehouseId,
                 product.getName(), sourceWarehouse.getName() + " -> " + destinationWarehouse.getName());
-        eventPublisher.publish(new StockLevelCheckRequestedEvent(productId, destinationWarehouseId));
+        applicationEventPublisher.publishEvent(new StockLevelCheckRequestedEvent(productId, destinationWarehouseId));
         return MovementMapper.toResponse(saved);
+    }
+
+    @Transactional
+    public StockMovementResponse executeTransportTransfer(
+            Long productId,
+            Long sourceWarehouseId,
+            Long destinationWarehouseId,
+            Integer quantity,
+            String reason) {
+        return applyTransferOnTransportComplete(
+                productId, sourceWarehouseId, destinationWarehouseId, quantity, reason, null);
+    }
+
+    /**
+     * Applies warehouse transfer when a transporter completes a transport task.
+     * Does not require stock movement role permissions.
+     */
+    @Transactional
+    public StockMovementResponse applyTransferOnTransportComplete(
+            Long productId,
+            Long sourceWarehouseId,
+            Long destinationWarehouseId,
+            Integer quantity,
+            String reason,
+            com.example.stockmanager.operation.StockOperation operation) {
+        return doTransferStock(
+                productId, sourceWarehouseId, destinationWarehouseId, quantity, reason, operation);
+    }
+
+    /**
+     * Applies stock output linked to an operation (e.g. client delivery created by staff).
+     */
+    @Transactional
+    public StockMovementResponse applyOutputForOperation(
+            Long productId,
+            Long warehouseId,
+            Integer quantity,
+            String reason,
+            com.example.stockmanager.operation.StockOperation operation) {
+        return doDecreaseStock(productId, warehouseId, quantity, reason, operation);
+    }
+
+    @Transactional
+    @Deprecated
+    public StockMovementResponse executeTransportOut(
+            Long productId,
+            Long sourceWarehouseId,
+            Integer quantity,
+            String reason,
+            com.example.stockmanager.operation.StockOperation operation) {
+        return applyOutputForOperation(productId, sourceWarehouseId, quantity, reason, operation);
+    }
+
+    @Transactional(readOnly = true)
+    public Long resolveCompanyIdForWarehouse(Long warehouseId) {
+        Warehouse warehouse = warehouseService.getAccessibleWarehouse(warehouseId);
+        return warehouse.getCompany().getId();
+    }
+
+    @Transactional(readOnly = true)
+    public com.example.stockmanager.movement.StockMovement getMovementEntity(Long movementId) {
+        return stockMovementRepository.findById(movementId)
+                .orElseThrow(() -> new NotFoundException("Stock movement not found"));
     }
 
     @Transactional
@@ -318,6 +446,15 @@ public class StockService {
         }
     }
 
+    private void assertCanCreateDirectTransfer() {
+        if (!currentUserService.isSuperAdmin()
+                && !currentUserService.hasAnyRole(
+                        Role.COMPANY_ADMIN, Role.STOCK_MANAGER, Role.INVENTORY_EMPLOYEE)) {
+            throw new ForbiddenException(
+                    "Direct transfers require stock manager permissions. Use transport tasks for transporters.");
+        }
+    }
+
     private void assertCanAdjust() {
         if (!currentUserService.isSuperAdmin()
                 && !currentUserService.hasAnyRole(Role.COMPANY_ADMIN, Role.STOCK_MANAGER)) {
@@ -334,8 +471,8 @@ public class StockService {
             String productName,
             String warehouseInfo) {
         var user = currentUserService.getCurrentUser();
-        eventPublisher.publish(new StockLevelCheckRequestedEvent(productId, warehouseId));
-        eventPublisher.publish(new StockMovementCompletedEvent(
+        applicationEventPublisher.publishEvent(new StockLevelCheckRequestedEvent(productId, warehouseId));
+        applicationEventPublisher.publishEvent(new StockMovementCompletedEvent(
                 movement.getId(),
                 movement.getType(),
                 movement.getQuantity(),

@@ -9,6 +9,7 @@ Thumbs.db
 .env
 .env.*
 !.env.example
+mobile/maps_secrets.json
 
 # =====================
 # Java / Spring Boot

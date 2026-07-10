@@ -54,6 +54,12 @@ public class CurrentUserService {
         }
     }
 
+    public void assertNotStockTransporter() {
+        if (!isSuperAdmin() && hasRole(Role.STOCK_TRANSPORTER)) {
+            throw new ForbiddenException("Stock transporters cannot access this resource");
+        }
+    }
+
     public void assertCanDelete() {
         assertCanModify();
         if (hasRole(Role.INVENTORY_EMPLOYEE)) {

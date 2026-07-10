@@ -8,6 +8,7 @@ void main() {
       expect(AppRole.fromString('COMPANY_ADMIN'), AppRole.companyAdmin);
       expect(AppRole.fromString('STOCK_MANAGER'), AppRole.stockManager);
       expect(AppRole.fromString('INVENTORY_EMPLOYEE'), AppRole.inventoryEmployee);
+      expect(AppRole.fromString('STOCK_TRANSPORTER'), AppRole.stockTransporter);
       expect(AppRole.fromString('AUDITOR'), AppRole.auditor);
       expect(AppRole.fromString('SUPER_ADMIN'), AppRole.superAdmin);
     });
@@ -69,6 +70,26 @@ void main() {
       expect(p.isReadOnly, isFalse);
       expect(p.canViewAlerts, isTrue);
       expect(p.canUseScanner, isTrue);
+    });
+  });
+
+  group('STOCK_TRANSPORTER', () {
+    final p = RolePermissions(AppRole.stockTransporter);
+
+    test('can only access deliveries — no stocks, notifications, or admin', () {
+      expect(p.isStockTransporter, isTrue);
+      expect(p.canPerformTransfers, isTrue);
+      expect(p.canPerformStockMovements, isFalse);
+      expect(p.canAdjustStock, isFalse);
+      expect(p.canManageProducts, isFalse);
+      expect(p.canManageUsers, isFalse);
+      expect(p.canViewWarehouses, isFalse);
+      expect(p.canViewStocks, isFalse);
+      expect(p.canViewAlerts, isFalse);
+      expect(p.canViewMovementHistory, isFalse);
+      expect(p.canViewForecast, isFalse);
+      expect(p.canUseScanner, isFalse);
+      expect(p.canViewAdminModules, isFalse);
     });
   });
 

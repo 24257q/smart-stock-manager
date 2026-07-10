@@ -65,9 +65,13 @@ class ApiClient {
   Future<ApiResponse<T>> put<T>(
     String path, {
     dynamic data,
+    Map<String, dynamic>? queryParameters,
     T Function(dynamic json)? fromJson,
   }) async {
-    return _request(() => _dio.put(path, data: data), fromJson);
+    return _request(
+      () => _dio.put(path, data: data, queryParameters: queryParameters),
+      fromJson,
+    );
   }
 
   Future<ApiResponse<T>> delete<T>(

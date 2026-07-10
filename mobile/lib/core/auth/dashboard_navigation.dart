@@ -11,7 +11,14 @@ class DashboardNavigation {
       permissions.canManageCategories;
 
   static bool showWarehouses(RolePermissions permissions) =>
+      permissions.canViewWarehouses;
+
+  static bool showWarehouseIntelligence(RolePermissions permissions) =>
+      permissions.canViewAdminModules &&
       permissions.canManageWarehouses;
+
+  static bool showProducts(RolePermissions permissions) =>
+      permissions.canViewAdminModules;
 
   static bool showMovementIn(RolePermissions permissions) =>
       permissions.canPerformStockMovements;
@@ -20,11 +27,23 @@ class DashboardNavigation {
       permissions.canPerformStockMovements;
 
   static bool showMovementTransfer(RolePermissions permissions) =>
-      permissions.canPerformStockMovements;
+      permissions.canPerformTransfers;
 
   static bool showMovementAdjustment(RolePermissions permissions) =>
       permissions.canAdjustStock;
 
   static bool showScanner(RolePermissions permissions) =>
       permissions.canUseScanner;
+
+  static bool showForecast(RolePermissions permissions) =>
+      permissions.canViewForecast;
+
+  static bool showAuditLogs(RolePermissions permissions) =>
+      permissions.canViewAdminModules;
+
+  static bool showTransportTasks(RolePermissions permissions) =>
+      permissions.isStockTransporter;
+
+  static bool showFullDashboard(RolePermissions permissions) =>
+      !permissions.isStockTransporter;
 }

@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 
+import '../core/routing/app_routes.dart';
 import '../core/theme/app_colors.dart';
 import '../core/theme/app_spacing.dart';
+import '../providers/auth_provider.dart';
 import 'app_button.dart';
 import 'app_card.dart';
 
@@ -46,10 +49,13 @@ class ForbiddenAccessView extends StatelessWidget {
                 ),
                 const SizedBox(height: AppSpacing.lg),
                 AppButton(
-                  label: 'Retour au tableau de bord',
+                  label: 'Retour à l\'accueil',
                   expanded: true,
-                  icon: Icons.dashboard_outlined,
-                  onPressed: () => context.go('/dashboard'),
+                  icon: Icons.home_outlined,
+                  onPressed: () {
+                    final auth = context.read<AuthProvider>();
+                    context.go(AppRoutes.homeForRole(auth.currentUser?.appRole));
+                  },
                 ),
               ],
             ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../core/routing/app_routes.dart';
 import '../core/theme/app_colors.dart';
 import '../providers/auth_provider.dart';
 import '../providers/notification_provider.dart';
@@ -27,11 +28,13 @@ class _SplashScreenState extends State<SplashScreen> {
     if (!mounted) return;
 
     if (isAuthenticated) {
-      await context.read<NotificationProvider>().onUserAuthenticated();
+      if (!auth.isStockTransporter) {
+        await context.read<NotificationProvider>().onUserAuthenticated();
+      }
       if (!mounted) return;
-      context.go('/dashboard');
+      context.go(AppRoutes.homeForRole(auth.currentUser?.appRole));
     } else {
-      context.go('/login');
+      context.go(AppRoutes.login);
     }
   }
 
@@ -52,13 +55,12 @@ class _SplashScreenState extends State<SplashScreen> {
                 color: Colors.white,
               ),
               const SizedBox(height: 24),
-              const Text(
+              Text(
                 'Smart Stock Manager',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 22,
-                  fontWeight: FontWeight.w700,
-                ),
+                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w700,
+                    ),
               ),
               const SizedBox(height: 32),
               const SizedBox(
@@ -70,12 +72,11 @@ class _SplashScreenState extends State<SplashScreen> {
                 ),
               ),
               const SizedBox(height: 16),
-              const Text(
+              Text(
                 'Chargement...',
-                style: TextStyle(
-                  color: Colors.white70,
-                  fontSize: 14,
-                ),
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: Colors.white70,
+                    ),
               ),
             ],
           ),
